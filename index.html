@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#c5bda8">
+<meta name="description" content="Space Tuff Stuff — a stellar astronomy research terminal.">
+<title>Space Tuff Stuff</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<main id="boot-screen" class="boot-screen">
+  <div class="boot-card">
+    <div class="boot-mark">STS<span>/</span>8000</div>
+    <p class="boot-maker">Space Tuff Stuff</p>
+    <div class="boot-rule"></div>
+    <div id="boot-output" class="boot-output" aria-live="polite"></div>
+    <div class="boot-progress"><span id="boot-progress-fill"></span></div>
+    <div class="boot-bottom">
+      <span id="boot-state">beep beep</span>
+      <button id="skip-boot" class="text-button">skip boot :(</button>
+    </div>
+  </div>
+</main>
+
+<main id="computer" class="computer is-hidden">
+  <div class="case-top">
+    <div class="case-brand">
+      <span class="brand-mark">STS</span>
+      <span><b>SPACE TUFF STUFF</b></span>
+    </div>
+    <div class="case-model">STS 1</div>
+  </div>
+
+  <section class="monitor">
+    <div class="bezel-top">
+      <span class="bezel-label">random research and smart ahh stuff</span>
+    </div>
+
+    <div class="screen">
+      <header class="system-bar">
+        <div class="system-name"><span class="live-led"></span> STS/OS <span class="system-version">1.0.0</span></div>
+        <div class="system-center">Stellar Astronomy</div>
+        <div class="system-clock"><span id="clock">--:--:--</span><span class="clock-separator">·</span><span id="system-date">-- --- ----</span></div>
+      </header>
+
+      <div class="desktop">
+        <aside class="launcher-rail">
+          <div class="rail-heading">tools</div>
+          <button class="rail-app active" data-home><span>Observatory</span></button>
+          <button class="rail-app" data-open="atlas"><span>Star Atlas</span></button>
+          <button class="rail-app" data-open="terminal"><span>Console</span></button>
+          <button class="rail-app" data-open="manual"><span>Manual</span></button>
+          <button class="rail-app" data-open="system"><span>System</span></button>
+          <div class="rail-spacer"></div>
+          <div class="rail-foot"><span class="rail-led"></span> all stuff nominal yay</div>
+        </aside>
+
+        <section class="workspace" id="workspace">
+          <div class="workspace-grid"></div>
+          <div class="workspace-heading">
+            <div>
+              <p class="eyebrow">STS Observatory <span>·</span></p>
+              <h1>good evening,<br><span>researcher.</span></h1>
+              <p class="workspace-subtitle">wassup</p>
+            </div>
+            <div class="orbit-stamp"><span>STS</span><small>Field<br></small></div>
+          </div>
+
+          <div class="observatory-panel">
+            <div class="panel-topline"><span>live sky</span></div>
+            <canvas id="starfield" aria-label="Procedurally generated star field"></canvas>
+            <div class="sky-caption"><span>Local View</span><span>Field Data: bleppy</span></div>
+          </div>
+
+          <div class="workspace-lower">
+            <section class="readout-card">
+              <div class="readout-label">Target</div>
+              <div class="target-name">star neighbourhood</div>
+              <p>inspect nearby stars and compare their physical properties.</p>
+              <button class="action-button" data-open="atlas">Open star atlas <span>↗</span></button>
+            </section>
+            <section class="readout-card readout-card-amber">
+              <div class="readout-label">System Message</div>
+              <div class="target-name">everything nominal yay</div>
+              <p>STS/OS is ready. use the console to access installed instruments.</p>
+              <button class="action-button action-button-amber" data-open="terminal">Open the Console, you will? <span>↗</span></button>
+            </section>
+          </div>
+        </section>
+
+        <aside class="telemetry">
+          <div class="telemetry-title">telemetry</div>
+          <section class="telemetry-block">
+            <div class="telemetry-label">status</div>
+            <div class="telemetry-note">everything responding</div>
+          </section>
+          <section class="telemetry-block">
+            <div class="telemetry-label">instruments</div>
+            <div class="telemetry-big" id="active-count">00</div>
+          </section>
+          <section class="telemetry-block">
+            <div class="telemetry-label">local time</div>
+            <div class="telemetry-value telemetry-time" id="side-clock">--:--</div>
+            <div class="telemetry-note">device clock</div>
+          </section>
+          <section class="telemetry-block telemetry-last">
+            <div class="telemetry-label">build info</div>
+            <div class="telemetry-note">STS/OS 1.0.0<br>DATABASE: LOCAL<br>NETWORK: STANDBY</div>
+          </section>
+        </aside>
+      </div>
+
+      <footer class="taskbar">
+        <div class="taskbar-left"><span class="taskbar-indicator"></span><span>STS/OS</span><span class="taskbar-divider">|</span><span id="taskbar-message">ready</span></div>
+        <div id="task-list" class="task-list"></div>
+        <button id="help-shortcut" class="taskbar-help" data-open="manual">HELP <span>?</span></button>
+      </footer>
+    </div>
+
+    
+  </section>
+
+  <div class="case-bottom">
+    <div class="drive-slot"><span></span><small>data</small></div>
+    <div class="case-controls">
+      <span class="control-label">power</span><span class="power-led"></span>
+      <span class="control-label">contrast</span><span class="knob knob-contrast"></span>
+      <span class="control-label">brightness</span><span class="knob knob-bright"></span>
+    </div>
+    <div class="case-serial">evee devee's property</div>
+  </div>
+</main>
+
+<div id="window-layer" class="window-layer" aria-live="polite"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
