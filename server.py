@@ -1,4 +1,3 @@
-
 import asyncio
 import csv
 import io
@@ -56,8 +55,19 @@ async def get_position(client,name,ident,lat,lon,moment):
         "RANGE_UNITS":"'AU'",
         "APPARENT":"'AIRLESS'"}
 
-    response = await client.get("https://ssd.jpl.nasa.gov/api/horizons.api",params=params)
-    response.raise_for_status()
+    for attempt in range(3):
+        try:
+            response = await client.get("https://ssd.jpl.nasa.gov/api/horizons.api", params=params)
+            if response.status_code >= 500 and attempt < 2:
+                await asyncio.sleep(1.5 * (attempt + 1))
+                continue
+            response.raise_for_status()
+            break
+        except httpx.TransportError:
+            if attempt == 2:
+                raise
+            await asyncio.sleep(1.5 * (attempt + 1))
+
     data = response.json()
     result = data.get("result","")
 
@@ -73,7 +83,8 @@ async def get_position(client,name,ident,lat,lon,moment):
     if not row:
         raise ValueError("Invalid ephemeris row")
 
-    return {"name":name,
+    return {
+        "name":name,
         "ra":number(row[3]),
         "dec":number(row[4]),
         "az":number(row[5]),
@@ -100,26 +111,26 @@ async def sky(lat:float,lon:float,time:str):
     except ValueError:
         raise HTTPException(400,"Invalid observation time")
 
-    semaphore=asyncio.Semaphore(3)
+    semaphore=asyncio.Semaphore(2)
 
-    async with httpx.AsyncClient(timeout=45) as client:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(45,connect=20)) as client:
         async def fetch(name,ident):
             async with semaphore:
                 return await get_position(client,name,ident,lat,lon,moment)
 
-        results=await asyncio.gather(
-            *(fetch(name,ident) for name,ident in BODIES),
-            return_exceptions=True
-        )
+        results=await asyncio.gather(*(fetch(name,ident) for name,ident in BODIES), return_exceptions=True)
 
     objects=[r for r in results if isinstance(r,dict)]
     failed={
         BODIES[i][0]:str(r)
         for i,r in enumerate(results)
-        if isinstance(r,Exception)}
+        if isinstance(r,Exception)
+    }
 
     if not objects:
-        raise HTTPException(502,detail={"message":"No usable JPL positions sadly :(", "errors":failed})
+        raise HTTPException(502,detail={
+            "message":"No usable JPL positions",
+            "errors":failed})
 
     return {
         "source":"NASA/JPL Horizons",
