@@ -5,12 +5,15 @@ export async function getSky(latitude, longitude, datetime) {
   const params = new URLSearchParams({
     lat: latitude,
     lon: longitude,
-    time: date.toISOString()});
+    time: date.toISOString()
+  });
 
   const response = await fetch(`/api/sky?${params}`);
   const data = await response.json();
 
   if (!response.ok) throw Error(data.detail || data.error || `HTTP ${response.status}`);
-  return data;}
+  return data;
+}
 
+//
 // api: a pissy internet

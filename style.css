@@ -66,3 +66,18 @@ th{color:var(--bright)}
  table{font-size:10px}
  th,td{padding:5px 3px}
 }
+
+.sky-form{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.sky-form label{display:grid;gap:5px;min-width:0}
+.sky-form input,.sky-form select{width:100%;min-width:0}
+.sky-form button{min-height:38px}
+.sky-details{margin:14px 0;max-width:600px}
+.sky-details>div{display:flex;justify-content:space-between;gap:15px;padding:7px 0;border-bottom:1px solid var(--line)}
+.sky-details>div span{color:var(--dim)}
+.sky-details>div b{text-align:right;color:var(--bright);font-weight:normal}
+#sky-target{width:100%;max-width:350px}
+@media(max-width:500px){
+ .sky-form{grid-template-columns:1fr 1fr}
+ .sky-form label,.sky-form button{grid-column:span 2}
+ .sky-details>div{font-size:11px}
+}

@@ -27,7 +27,8 @@ function route()
 }
 
 document.querySelector("#clock").textContent = new Date().toLocaleTimeString();
-setInterval(() => {
+setInterval(() => 
+  {
   document.querySelector("#clock").textContent = new Date().toLocaleTimeString();
 }, 1000);
 

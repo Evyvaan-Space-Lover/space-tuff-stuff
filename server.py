@@ -1,3 +1,4 @@
+
 import asyncio
 import csv
 import io
@@ -30,6 +31,12 @@ def js():
 
 app.mount("/instruments",StaticFiles(directory=ROOT / "instruments"),name="instruments")
 
+def number(value):
+    try:
+        return float(value.strip()) if value.strip().lower() not in ("", "n.a.") else None
+    except (ValueError, AttributeError):
+        return None
+
 async def get_position(client,name,ident,lat,lon,moment):
     params = {
         "format":"json",
@@ -43,42 +50,47 @@ async def get_position(client,name,ident,lat,lon,moment):
         "TLIST":f"'{moment.strftime('%Y-%b-%d %H:%M:%S')}'",
         "TLIST_TYPE":"'CAL'",
         "TIME_TYPE":"'UT'",
-        "QUANTITIES":"'4'",
+        "QUANTITIES":"'2,4,9,13,20,47'",
         "CSV_FORMAT":"'YES'",
         "ANG_FORMAT":"'DEG'",
+        "RANGE_UNITS":"'AU'",
         "APPARENT":"'AIRLESS'"}
 
-    response = await client.get(
-        "https://ssd.jpl.nasa.gov/api/horizons.api",
-        params=params
-    )
+    response = await client.get("https://ssd.jpl.nasa.gov/api/horizons.api",params=params)
     response.raise_for_status()
     data = response.json()
+    result = data.get("result","")
 
     if data.get("error"):
         raise ValueError(data["error"])
-
-    result = data.get("result","")
     if "$$SOE" not in result or "$$EOE" not in result:
         raise ValueError(result[-500:] or "No ephemeris table")
 
     table = result.split("$$SOE",1)[1].split("$$EOE",1)[0]
     rows = list(csv.reader(io.StringIO(table)))
-    row = next((r for r in rows if len(r)>4 and r[0].strip()),None)
+    row = next((r for r in rows if len(r) >= 15 and r[0].strip()),None)
 
     if not row:
-        raise ValueError("No CSV data row")
+        raise ValueError("Invalid ephemeris row")
 
-    # columns: date, solar presence, lunar presence, azimuth, elevation
-    return {
-        "name":name,
-        "az":float(row[3]),
-        "alt":float(row[4])}
+    return {"name":name,
+        "ra":number(row[3]),
+        "dec":number(row[4]),
+        "az":number(row[5]),
+        "alt":number(row[6]),
+        "magnitude":number(row[7]),
+        "surface_brightness":number(row[8]),
+        "angular_diameter":number(row[9]),
+        "distance_au":number(row[10]),
+        "range_rate":number(row[11]),
+        "sky_motion":number(row[12]),
+        "motion_angle":number(row[13]),
+        "relative_velocity_angle":number(row[14])}
 
 @app.get("/api/sky")
 async def sky(lat:float,lon:float,time:str):
     if abs(lat)>90 or abs(lon)>180:
-        raise HTTPException(400,"invalid coordinates")
+        raise HTTPException(400,"Invalid coordinates")
 
     try:
         moment=datetime.fromisoformat(time.replace("Z","+00:00"))
@@ -104,14 +116,21 @@ async def sky(lat:float,lon:float,time:str):
     failed={
         BODIES[i][0]:str(r)
         for i,r in enumerate(results)
-        if isinstance(r,Exception)
-    }
+        if isinstance(r,Exception)}
 
     if not objects:
-        raise HTTPException(502,detail={"message":"No usable JPL positions sadly :(","errors":failed})
+        raise HTTPException(502,detail={"message":"No usable JPL positions sadly :(", "errors":failed})
 
     return {
         "source":"NASA/JPL Horizons",
         "time":moment.isoformat(),
+        "units":{
+            "coordinates":"degrees",
+            "distance":"AU",
+            "range_rate":"km/s",
+            "angular_diameter":"arcseconds",
+            "sky_motion":"arcseconds/minute"
+        },
         "objects":objects,
-        "failed":failed}
+        "failed":failed
+    }
