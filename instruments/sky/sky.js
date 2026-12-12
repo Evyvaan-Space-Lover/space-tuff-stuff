@@ -53,10 +53,10 @@ export function mountSky(page) {
       ${row("RANGE RATE",fmt(body.range_rate,4)+" km/s")}
       ${row("SKY MOTION",fmt(body.sky_motion,4)+" arcsec/min")}
     `;
-    draw();
-  }
+    draw();}
 
-  function draw() {
+  function draw()
+  {
     const w=canvas.clientWidth,h=440,d=devicePixelRatio||1;
     canvas.width=w*d;
     canvas.height=h*d;
@@ -69,7 +69,8 @@ export function mountSky(page) {
     ctx.fillStyle="#8fcf99";
     ctx.lineWidth=1;
 
-    for (const altitude of [0,30,60,90]) {
+    for (const altitude of [0,30,60,90]) 
+    {
       const ring=r*(90-altitude)/90;
       ctx.beginPath();
       ctx.arc(cx,cy,ring,0,Math.PI*2);
@@ -77,7 +78,8 @@ export function mountSky(page) {
       ctx.fillText(`${altitude}°`,cx+5,cy-ring+12);
     }
 
-    for (let a=0;a<360;a+=30) {
+    for (let a=0;a<360;a+=30) 
+    {
       const p=project(a,0,cx,cy,r);
       ctx.beginPath();
       ctx.moveTo(cx,cy);
@@ -90,7 +92,8 @@ export function mountSky(page) {
       ctx.fillText(label,p.x-4,p.y+4);
     });
 
-    objects.forEach(body => {
+    objects.forEach(body => 
+      {
       if (body.alt==null || body.alt<0 || body.alt>90) return;
       const p=project(body.az,body.alt,cx,cy,r);
       ctx.fillStyle=body.name===selected?"#ffffff":"#c5f5c9";
@@ -102,7 +105,8 @@ export function mountSky(page) {
   }
 
   async function update() {
-    if (lat.value==="" || lon.value==="") {
+    if (lat.value==="" || lon.value==="")
+    {
       status.textContent="coordinates";
       return;
     }
@@ -110,7 +114,8 @@ export function mountSky(page) {
     const latitude=Number(lat.value),longitude=Number(lon.value);
 
     if (!Number.isFinite(latitude)||Math.abs(latitude)>90||
-        !Number.isFinite(longitude)||Math.abs(longitude)>180) {
+        !Number.isFinite(longitude)||Math.abs(longitude)>180) 
+    {
       status.textContent="idk wheres that :c (Invalid)";
       return;
     }
@@ -125,7 +130,8 @@ export function mountSky(page) {
       draw();
       if (objects.length) inspect(objects[0]);
       status.textContent=`data received :D // ${objects.length} objects`;
-    } catch(error) {
+    } catch(error) 
+    {
       status.textContent=error.message;
     }
   }
@@ -133,8 +139,10 @@ export function mountSky(page) {
   $("sky-update").onclick=update;
   target.onchange=()=>inspect(objects.find(b=>b.name===target.value));
 
-  $("sky-location").onclick=()=>{
-    if (!navigator.geolocation) {
+  $("sky-location").onclick=()=>
+    {
+    if (!navigator.geolocation) 
+    {
       status.textContent="geolocation not available";
       return;
     }
@@ -146,10 +154,10 @@ export function mountSky(page) {
         lon.value=coords.longitude.toFixed(4);
         status.textContent="i know where you live";
       },
-      ()=>status.textContent="idk where you live :/"
-    );
-  };
+      ()=>status.textContent="idk where you live :/");};
 
+
+  
   canvas.onclick=event=>{
     const rect=canvas.getBoundingClientRect();
     const x=event.clientX-rect.left,y=event.clientY-rect.top;
@@ -164,5 +172,12 @@ export function mountSky(page) {
     if (body) inspect(body);
   };
 
+
+
+  
   draw();
 }
+
+
+
+

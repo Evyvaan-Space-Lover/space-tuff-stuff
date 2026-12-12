@@ -1,3 +1,4 @@
+
 export async function getSky(latitude, longitude, datetime) {
   const date = new Date(datetime);
   if (!Number.isFinite(date.getTime())) throw Error("time invalid");
@@ -11,9 +12,15 @@ export async function getSky(latitude, longitude, datetime) {
   const response = await fetch(`/api/sky?${params}`);
   const data = await response.json();
 
-  if (!response.ok) throw Error(data.detail || data.error || `HTTP ${response.status}`);
+  if (!response.ok) 
+  {
+    const detail = data.detail;
+    throw Error(typeof detail === "string" ? detail : JSON.stringify(detail || data));
+  }
+
   return data;
 }
+
 
 //
 // api: a pissy internet

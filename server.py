@@ -145,3 +145,90 @@ async def sky(lat:float,lon:float,time:str):
         "objects":objects,
         "failed":failed
     }
+
+
+
+
+star_cache = None
+
+@app.get("/api/stars")
+async def stars():
+  
+    global star_cache
+
+  
+    if star_cache is not None:
+        return star_cache
+
+    params = {"-source": "I/239/hip_main", "-out": "HIP,RAdeg,DEdeg,Vmag,pmRA,pmDE,Plx", "-out.meta": "hu", "-out.max": "20000", "Vmag": "<6.5"}
+
+    try:
+        async with httpx.AsyncClient(timeout=60,follow_redirects=True) as client:
+            response = None
+            errors = []
+
+            for url in ["https://vizier.cfa.harvard.edu/viz-bin/asu-tsv", "https://vizier.cds.unistra.fr/viz-bin/asu-tsv", "https://vizier.hia.nrc.ca/viz-bin/asu-tsv"]:
+                try:
+                    r = await client.get(url,params=params)
+                    if r.is_success:
+                        response = r
+                        break
+                    errors.append(f"{url}: HTTP {r.status_code}")
+                except httpx.HTTPError as e:
+                    errors.append(f"{url}: {e}")
+
+            if response is None:
+                raise ValueError("; ".join(errors))
+
+        lines = response.text.splitlines()
+        required = {"HIP","RAdeg","DEdeg","Vmag"}
+        header = None
+        columns = []
+
+        for i,line in enumerate(lines):
+            cells = [v.strip().lstrip("#").strip() for v in line.split("\t")]
+            if required.issubset(set(cells)):
+                header,columns = i,cells
+                break
+
+        if header is None:
+            raise ValueError("No catalogue header found D:. Response: " + response.text[:600])
+
+        data = []
+        for line in lines[header+1:]:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+
+            values = next(csv.reader([line],delimiter="\t"))
+            if len(values) < len(columns):
+                continue
+
+            row = dict(zip(columns,values))
+            hip,ra,dec,mag = (number(row.get(k)) for k in ("HIP","RAdeg","DEdeg","Vmag"))
+
+            if None in (hip,ra,dec,mag):
+                continue
+
+            data.append({
+                "hip":int(hip),
+                "ra":ra,
+                "dec":dec,
+                "magnitude":mag,
+                "pmra":number(row.get("pmRA")) or 0,
+                "pmdec":number(row.get("pmDE")) or 0,
+                "parallax":number(row.get("Plx"))})
+
+        if not data:
+            raise ValueError("Header found, but no valid star rows were parsed")
+
+        star_cache = {
+            "source":"ESA Hipparcos Main Catalogue / CDS VizieR",
+            "epoch":1991.25,
+            "count":len(data),
+            "limit":6.5,
+            "stars":data}
+      
+        return star_cache
+
+    except Exception as error:
+        raise HTTPException(502,detail=f"Star catalogue: {error}")
