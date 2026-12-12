@@ -9,8 +9,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+import xml.etree.ElementTree as ET
+
+
 ROOT = Path(__file__).parent
 app = FastAPI()
+
+star_cache = None
 
 BODIES = [("Sun",10),("Moon",301),("Mercury",199),("Venus",299),
     ("Mars",499),("Jupiter",599),("Saturn",699),
@@ -149,86 +154,115 @@ async def sky(lat:float,lon:float,time:str):
 
 
 
-star_cache = None
-
 @app.get("/api/stars")
 async def stars():
-  
     global star_cache
 
-  
     if star_cache is not None:
         return star_cache
 
-    params = {"-source": "I/239/hip_main", "-out": "HIP,RAdeg,DEdeg,Vmag,pmRA,pmDE,Plx", "-out.meta": "hu", "-out.max": "20000", "Vmag": "<6.5"}
+    params = {
+        "-source": "I/239/hip_main",
+        "-out": "HIP,RAdeg,DEdeg,Vmag,pmRA,pmDE,Plx",
+        "-out.meta": "hu",
+        "-out.max": "20000",
+        "-out.form": "TSV",
+        "Vmag": "<6.5"
+    }
 
     try:
-        async with httpx.AsyncClient(timeout=60,follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=90, follow_redirects=True) as client:
             response = None
             errors = []
 
-            for url in ["https://vizier.cfa.harvard.edu/viz-bin/asu-tsv", "https://vizier.cds.unistra.fr/viz-bin/asu-tsv", "https://vizier.hia.nrc.ca/viz-bin/asu-tsv"]:
+            for host in [
+                "vizier.cds.unistra.fr",
+                "vizier.cfa.harvard.edu",
+                "vizier.hia.nrc.ca"
+            ]:
                 try:
-                    r = await client.get(url,params=params)
-                    if r.is_success:
-                        response = r
-                        break
-                    errors.append(f"{url}: HTTP {r.status_code}")
+                    r = await client.get(
+                        f"https://{host}/viz-bin/asu-tsv",
+                        params=params
+                    )
+                    r.raise_for_status()
+                    response = r
+                    break
                 except httpx.HTTPError as e:
-                    errors.append(f"{url}: {e}")
+                    errors.append(f"{host}: {e}")
 
             if response is None:
                 raise ValueError("; ".join(errors))
 
-        lines = response.text.splitlines()
-        required = {"HIP","RAdeg","DEdeg","Vmag"}
-        header = None
-        columns = []
+        lines = response.text.lstrip("\ufeff").splitlines()
+        required = {"HIP", "RAdeg", "DEdeg", "Vmag"}
+        columns = None
+        start = 0
 
-        for i,line in enumerate(lines):
-            cells = [v.strip().lstrip("#").strip() for v in line.split("\t")]
+        for i, line in enumerate(lines):
+            clean = line.strip().lstrip("#").strip()
+            cells = [x.strip() for x in clean.split("\t")]
+            if len(cells) == 1:
+                cells = clean.split()
+
             if required.issubset(set(cells)):
-                header,columns = i,cells
+                columns = cells
+                start = i + 1
                 break
 
-        if header is None:
-            raise ValueError("No catalogue header found D:. Response: " + response.text[:600])
+        if columns is None:
+            raise ValueError(
+                "VizieR returned no recognisable header:\n" +
+                response.text[-1800:]
+            )
 
         data = []
-        for line in lines[header+1:]:
+
+        for line in lines[start:]:
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
 
-            values = next(csv.reader([line],delimiter="\t"))
+            values = [x.strip() for x in line.split("\t")]
+            if len(values) == 1:
+                values = line.split()
+
             if len(values) < len(columns):
                 continue
 
-            row = dict(zip(columns,values))
-            hip,ra,dec,mag = (number(row.get(k)) for k in ("HIP","RAdeg","DEdeg","Vmag"))
+            row = dict(zip(columns, values))
+            hip, ra, dec, mag = (
+                number(row.get(k, ""))
+                for k in ("HIP", "RAdeg", "DEdeg", "Vmag")
+            )
 
-            if None in (hip,ra,dec,mag):
+            if None in (hip, ra, dec, mag):
                 continue
 
             data.append({
-                "hip":int(hip),
-                "ra":ra,
-                "dec":dec,
-                "magnitude":mag,
-                "pmra":number(row.get("pmRA")) or 0,
-                "pmdec":number(row.get("pmDE")) or 0,
-                "parallax":number(row.get("Plx"))})
+                "hip": int(hip),
+                "ra": ra,
+                "dec": dec,
+                "magnitude": mag,
+                "pmra": number(row.get("pmRA", "")) or 0,
+                "pmdec": number(row.get("pmDE", "")) or 0,
+                "parallax": number(row.get("Plx", ""))
+            })
 
         if not data:
-            raise ValueError("Header found, but no valid star rows were parsed")
+            raise ValueError("Header found, but no valid star rows")
 
         star_cache = {
-            "source":"ESA Hipparcos Main Catalogue / CDS VizieR",
-            "epoch":1991.25,
-            "count":len(data),
-            "limit":6.5,
-            "stars":data}
-      
+            "source": "ESA Hipparcos Main Catalogue / CDS VizieR",
+            "epoch": 1991.25,
+            "count": len(data),
+            "limit": 6.5,
+            "stars": data
+        }
+
         return star_cache
 
     except Exception as error:
-        raise HTTPException(502,detail=f"Star catalogue: {error}")
+        raise HTTPException(
+            502,
+            detail=f"Star catalogue: {error}"
+        )
