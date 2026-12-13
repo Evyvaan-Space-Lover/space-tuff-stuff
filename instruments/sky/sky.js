@@ -96,7 +96,8 @@ export function mountSky(page) {
 
   function draw() 
   {
-    const w = canvas.clientWidth, h = 440, d = devicePixelRatio || 1;
+    const w = Math.max(1, canvas.clientWidth), h = 440, d = devicePixelRatio || 1;
+    canvas.style.height = h + "px";
     canvas.width = w * d;
     canvas.height = h * d;
     ctx.setTransform(d, 0, 0, d, 0, 0);
@@ -119,14 +120,20 @@ export function mountSky(page) {
       ctx.fillText(`${altitude}°`, cx + 5, cy - ring + 12);
     }
 
-    for (let a = 0; a < 360; a += 30) 
-    {
-      const p = project(a, 0, cx, cy, r);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-    }
+    visibleStars.forEach(star => 
+      {
+        const p = project(star.az, star.alt, cx, cy, r);
+        const mag = Number(star.magnitude) || 0;
+        const size = Math.max(1.35, 3.4 - mag * .32);
+        
+        ctx.shadowBlur = 5;
+        ctx.shadowColor = "#8fcf99";
+        ctx.fillStyle = `rgba(197,245,201,${Math.max(.65, 1 - mag / 11)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+  });
 
     [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([label, a]) => 
       {
@@ -161,7 +168,8 @@ export function mountSky(page) {
 
     
 
-    if (selected?.startsWith("HIP ")) {
+    if (selected?.startsWith("HIP ")) 
+    {
       const hip = Number(selected.slice(4));
       const star = visibleStars.find(s => s.hip === hip);
 
@@ -170,8 +178,7 @@ export function mountSky(page) {
         ctx.strokeStyle = "#ffffff";
         ctx.beginPath();
         ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
-        ctx.stroke();
-      }}
+        ctx.stroke();}}
   }
 
 
@@ -218,8 +225,8 @@ export function mountSky(page) {
 
     if (starResult.status === "rejected")
       messages.push("HIP: " + starResult.reason.message);
-
-    status.textContent = messages.join(" // ");
+  
+    const messages = [`${visibleStars.length.toLocaleString()} stars above horizon`, `${stars.length.toLocaleString()} HIP stars loaded`, `${objects.length} solar system objects`];
 
     
   }
@@ -228,6 +235,7 @@ export function mountSky(page) {
   {
     const hip = Number(search.value);
     if (!Number.isInteger(hip)) {
+      
       status.textContent = "enter a HIP number";
       return;
     }
