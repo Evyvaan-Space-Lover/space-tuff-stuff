@@ -48,3 +48,8 @@ export function starPosition(star, latitude, longitude, date)
 
   return {...position, ...toHorizontal(position.ra, position.dec, latitude, longitude, date)};
 }
+
+
+
+      // if (!stars.length && starResult.status === "fulfilled")
+      //   status.textContent += " // catalogue returned no stars";
