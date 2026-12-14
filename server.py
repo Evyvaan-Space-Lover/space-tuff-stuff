@@ -1,3 +1,4 @@
+
 import asyncio
 import csv
 import io
@@ -14,11 +15,12 @@ ROOT = Path(__file__).parent
 app = FastAPI()
 star_cache = None
 
+
+
+
 BODIES = [("Sun", 10), ("Moon", 301), ("Mercury", 199), ("Venus", 299),
     ("Mars", 499), ("Jupiter", 599), ("Saturn", 699),
     ("Uranus", 799), ("Neptune", 899)]
-
-# python3 -m uvicorn server:app --host 127.0.0.1 --port 8000
 
 @app.get("/")
 def home():
@@ -41,8 +43,6 @@ def number(value):
         return None
 
 
-
-
 async def get_position(client, name, ident, lat, lon, moment):
     params = {
         "format": "json",
@@ -60,27 +60,24 @@ async def get_position(client, name, ident, lat, lon, moment):
         "CSV_FORMAT": "'YES'",
         "ANG_FORMAT": "'DEG'",
         "RANGE_UNITS": "'AU'",
-        "APPARENT": "'AIRLESS'"
-    }
-
-
+        "APPARENT": "'AIRLESS'"}
 
 
   
-
     for attempt in range(3):
         try:
-            response = await client.get("https://ssd.jpl.nasa.gov/api/horizons.api", params=params)
+            response = await client.get(
+                "https://ssd.jpl.nasa.gov/api/horizons.api",
+                params=params
+            )
             if response.status_code >= 500 and attempt < 2:
                 await asyncio.sleep(1.5 * (attempt + 1))
                 continue
-              
             response.raise_for_status()
             break
         except httpx.TransportError:
             if attempt == 2:
                 raise
-              
             await asyncio.sleep(1.5 * (attempt + 1))
 
   
@@ -114,6 +111,7 @@ async def get_position(client, name, ident, lat, lon, moment):
         "motion_angle": number(row[13]),
         "relative_velocity_angle": number(row[14])}
 
+
 @app.get("/api/sky")
 async def sky(lat: float, lon: float, time: str):
     if abs(lat) > 90 or abs(lon) > 180:
@@ -123,10 +121,8 @@ async def sky(lat: float, lon: float, time: str):
         moment = datetime.fromisoformat(time.replace("Z", "+00:00"))
         if moment.tzinfo is None:
             raise ValueError()
-          
         moment = moment.astimezone(timezone.utc)
     except ValueError:
-      
         raise HTTPException(400, "Invalid observation time")
 
     semaphore = asyncio.Semaphore(2)
@@ -139,7 +135,8 @@ async def sky(lat: float, lon: float, time: str):
         results = await asyncio.gather(*(fetch(name, ident) for name, ident in BODIES), return_exceptions=True)
 
     objects = [r for r in results if isinstance(r, dict)]
-    failed = {BODIES[i][0]: str(r)
+    failed = {
+        BODIES[i][0]: str(r)
         for i, r in enumerate(results)
         if isinstance(r, Exception)}
 
@@ -160,42 +157,83 @@ async def sky(lat: float, lon: float, time: str):
         "failed": failed
     }
 
+
 def parse_votable(content):
     root = ET.fromstring(content)
 
+    table = next(
+        (
+            node for node in root.iter()
+            if node.tag.rsplit("}", 1)[-1] == "TABLE"
+            and any(
+                child.tag.rsplit("}", 1)[-1] == "DATA"
+                for child in node.iter()
+            )
+        ), None
+    )
+
+    if table is None:
+        raise ValueError("VizieR response has no result table")
+
     fields = [
-        node.attrib.get("name")
-        for node in root.iter()
+        node.attrib.get("name") or node.attrib.get("ID") or ""
+        for node in table.iter()
         if node.tag.rsplit("}", 1)[-1] == "FIELD"]
 
-    required = {"HIP", "RAdeg", "DEdeg", "Vmag"}
-    if not required.issubset(set(fields)):
-        raise ValueError("VizieR response is missing Hipparcos columns")
+    available = {name.upper(): name for name in fields}
 
-    table = next(
-        (node for node in root.iter()
-         if node.tag.rsplit("}", 1)[-1] == "TABLEDATA"),
-        None
+    aliases = {
+        "HIP": ("HIP",),
+        "RAICRS": ("RAICRS", "RAdeg"),
+        "DEICRS": ("DEICRS", "DEdeg"),
+        "Vmag": ("Vmag",),
+        "pmRA": ("pmRA",),
+        "pmDE": ("pmDE",),
+        "Plx": ("Plx",)
+    }
+
+    columns = {
+        key: next(
+            (available.get(alias.upper()) for alias in choices
+             if available.get(alias.upper())),
+            None
+        )
+        for key, choices in aliases.items()
+    }
+
+    missing = [
+        key for key in ("HIP", "RAICRS", "DEICRS", "Vmag")
+        if columns[key] is None]
+
+    if missing:
+        raise ValueError("Missing columns: " + ", ".join(missing) + ". Received: " + ", ".join(fields))
+
+    tabledata = next(
+        (
+            node for node in table.iter()
+            if node.tag.rsplit("}", 1)[-1] == "TABLEDATA"
+        ), None
     )
-    if table is None:
+
+    if tabledata is None:
         raise ValueError("VizieR response has no TABLEDATA section")
 
     data = []
 
-    for tr in table:
+    for tr in tabledata:
         values = [
             (td.text or "").strip()
             for td in tr
-            if td.tag.rsplit("}", 1)[-1] == "TD"
-        ]
+            if td.tag.rsplit("}", 1)[-1] == "TD"]
 
         if len(values) < len(fields):
             continue
 
         row = dict(zip(fields, values))
+
         hip, ra, dec, mag = (
-            number(row.get(k, ""))
-            for k in ("HIP", "RAdeg", "DEdeg", "Vmag"))
+            number(row.get(columns[key], ""))
+            for key in ("HIP", "RAICRS", "DEICRS", "Vmag"))
 
         if None in (hip, ra, dec, mag):
             continue
@@ -205,12 +243,15 @@ def parse_votable(content):
             "ra": ra,
             "dec": dec,
             "magnitude": mag,
-            "pmra": number(row.get("pmRA", "")) or 0,
-            "pmdec": number(row.get("pmDE", "")) or 0,
-            "parallax": number(row.get("Plx", ""))
-        })
+            "pmra": number(row.get(columns["pmRA"] or "", "")) or 0,
+            "pmdec": number(row.get(columns["pmDE"] or "", "")) or 0,
+            "parallax": number(row.get(columns["Plx"] or "", ""))})
+
+    if not data:
+        raise ValueError("VizieR returned no usable Hipparcos rows")
 
     return data
+
 
 @app.get("/api/stars")
 async def stars():
@@ -219,36 +260,33 @@ async def stars():
     if star_cache is not None:
         return star_cache
 
-    params = {"-source": "I/239/hip_main", "-out": "HIP,RAdeg,DEdeg,Vmag,pmRA,pmDE,Plx",  "-out.max": "20000", "-out.meta": "hu", "Vmag": "<6.5"}
+    params = {"-source": "I/239/hip_main", "-out": "HIP,RAICRS,DEICRS,Vmag,pmRA,pmDE,Plx", "-out.max": "20000", "-out.meta": "hu","Vmag": "<6.5"}
 
     errors = []
 
-    try:
-        async with httpx.AsyncClient(timeout=90, follow_redirects=True) as client:
-            for host in ("vizier.cds.unistra.fr", "vizier.cfa.harvard.edu", "vizier.hia.nrc.ca"):
-                try:
-                    response = await client.get(f"https://{host}/viz-bin/votable", params=params)
-                  
-                    response.raise_for_status()
-                    data = parse_votable(response.text)
+    async with httpx.AsyncClient(timeout=90, follow_redirects=True) as client:
+        for host in ("vizier.cfa.harvard.edu", "vizier.cds.unistra.fr"):
+            try:
+                response = await client.get(f"https://{host}/viz-bin/votable", params=params)
+                response.raise_for_status()
+                data = parse_votable(response.text)
+                break
+            except (httpx.HTTPError, ET.ParseError, ValueError) as error:
+                errors.append(f"{host}: {error}")
+        else:
+            raise HTTPException(502, detail="Star catalogue unavailable: " + "; ".join(errors))
 
-                    if data:
-                        break
 
-                    errors.append(f"{host}: no valid catalogue rows")
+  
+    star_cache = {
+        "source": "ESA Hipparcos Main Catalogue / CDS VizieR",
+        "epoch": 1991.25,
+        "count": len(data),
+        "limit": 6.5,
+        "stars": data
+    }
 
-                except (httpx.HTTPError, ET.ParseError, ValueError) as error:
-                    errors.append(f"{host}: {error}")
-            else:
-                raise ValueError("; ".join(errors))
 
-        star_cache = {"source": "ESA Hipparcos Main Catalogue / CDS VizieR",
-            "epoch": 1991.25,
-            "count": len(data),
-            "limit": 6.5,
-            "stars": data}
+  
 
-        return star_cache
-
-    except Exception as error:
-        raise HTTPException(502, detail=f"Star catalogue unavailable: {error}")
+    return star_cache
