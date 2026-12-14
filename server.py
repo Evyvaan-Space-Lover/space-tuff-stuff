@@ -21,6 +21,10 @@ BODIES = [("Sun",10),("Moon",301),("Mercury",199),("Venus",299),
     ("Mars",499),("Jupiter",599),("Saturn",699),
     ("Uranus",799),("Neptune",899)]
 
+
+#python3 -m uvicorn server:app --host 127.0.0.1 --port 8000
+
+
 @app.get("/")
 def home():
     return FileResponse(ROOT / "index.html")

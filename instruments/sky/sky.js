@@ -4,7 +4,8 @@ import { getSky } from "./ephemeris.js";
 import { getStars } from "./catalogue.js";
 import { starPosition } from "./coordinates.js";
 
-export function mountSky(page) {
+export function mountSky(page) 
+{
   page.innerHTML = `
     <p class="section-title">celestial stuff</p>
     <p>sky :3</p><hr>
@@ -34,10 +35,6 @@ export function mountSky(page) {
   const time = $("sky-time");
 
   const now = new Date();
-
-
-
-  
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   time.value = now.toISOString().slice(0, 16);
 
@@ -45,27 +42,24 @@ export function mountSky(page) {
   let selected = null, latitude = 0, longitude = 0;
   let observation = new Date();
 
-
-  
   const fmt = (v, d = 3) =>
     v == null || !Number.isFinite(Number(v)) ? "N/A" : Number(v).toFixed(d);
 
   const row = (name, value) =>
     `<div><span>${name}</span><b>${value}</b></div>`;
 
-
-
-  
   function inspect(body, type = "planet") 
   {
     if (!body) return;
     selected = type === "star" ? `HIP ${body.hip}` : body.name;
 
-    if (type === "star") {
+    if (type === "star") 
+    {
       const distance = body.parallax > 0 ? 1000 / body.parallax : null;
       $("sky-details").innerHTML = `
         <p class="section-title">HIP ${body.hip}</p>
         <div class="sky-details">
+          ${row("Hipparcos ID", body.hip)}
           ${row("Right Ascension", fmt(body.ra, 6) + "°")}
           ${row("Declination", fmt(body.dec, 6) + "°")}
           ${row("Azimuth", fmt(body.az) + "°")}
@@ -108,6 +102,7 @@ export function mountSky(page) {
     canvas.height = Math.round(h * d);
     canvas.style.height = h + "px";
     ctx.setTransform(d, 0, 0, d, 0, 0);
+
     ctx.fillStyle = "#030a05";
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = "#24432c";
@@ -123,25 +118,30 @@ export function mountSky(page) {
       ctx.fillText(`${a}°`, cx + 5, cy - ring + 12);
     }
 
-    for (const [label, a] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]]) 
-    {
+    for (const [label, a] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]]) {
       const p = project(a, 0, cx, cy, r + 15);
-      ctx.fillText(label, p.x - 4, p.y + 4);
-    }
+      ctx.fillText(label, p.x - 4, p.y + 4);}
+    
 
+    // stars first cuz im a star and im biased
     for (const star of visibleStars) 
     {
       const p = project(star.az, star.alt, cx, cy, r);
-      const mag = Number(star.magnitude) || 0;
-      const size = Math.max(1.2, Math.min(4, 3.5 - mag * .3));
+      const mag = Number(star.magnitude);
+      const size = Math.max(1.7, Math.min(4.5, 4.2 - mag * .34));
 
-      ctx.shadowBlur = 6;
+      ctx.fillStyle = "#c5f5c9";
+      ctx.shadowBlur = 7;
       ctx.shadowColor = "#8fcf99";
-      ctx.fillStyle = `rgba(197,245,201,${Math.max(.35, 1 - mag / 10)})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
+
+      if (star.magnitude < 1.5) 
+      {
+        ctx.fillText(`HIP ${star.hip}`, p.x + 6, p.y - 5);
+      }
 
       if (selected === `HIP ${star.hip}`) 
       {
@@ -167,7 +167,8 @@ export function mountSky(page) {
 
   async function update() 
   {
-    if (lat.value === "" || lon.value === "") {
+    if (lat.value === "" || lon.value === "") 
+    {
       status.textContent = "idk where you live :/";
       return;
     }
@@ -176,8 +177,8 @@ export function mountSky(page) {
     longitude = Number(lon.value);
     observation = new Date(time.value);
 
-    if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude) || Math.abs(longitude) > 180 || !Number.isFinite(observation.getTime())) {
-      
+    if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude) || Math.abs(longitude) > 180 || !Number.isFinite(observation.getTime())) 
+    {
       status.textContent = "idk wheres that :c (Invalid)";
       return;
     }
@@ -186,7 +187,9 @@ export function mountSky(page) {
     $("sky-update").disabled = true;
 
     try {
-      const [skyResult, starResult] = await Promise.allSettled([getSky(latitude, longitude, time.value), getStars()]);
+      const [skyResult, starResult] = await Promise.allSettled([
+        getSky(latitude, longitude, time.value),
+        getStars(true)]);
 
       objects = skyResult.status === "fulfilled"
         ? skyResult.value.objects || [] : [];
@@ -194,7 +197,10 @@ export function mountSky(page) {
       stars = starResult.status === "fulfilled"
         ? starResult.value.stars || [] : [];
 
-      visibleStars = stars.map(star => ({...star, ...starPosition(star, latitude, longitude, observation)})).filter(star => Number.isFinite(star.alt) && star.alt > 0);
+      visibleStars = stars.map(star => ({...star, ...starPosition(star, latitude, longitude, observation)})).filter(star =>
+        Number.isFinite(star.az) &&
+        Number.isFinite(star.alt) &&
+        star.alt > 0);
 
       target.innerHTML = objects.length
         ? objects.map(b => `<option value="${b.name}">${b.name}</option>`).join("")
@@ -202,18 +208,21 @@ export function mountSky(page) {
 
       selected = null;
       draw();
-
       if (objects.length) inspect(objects[0]);
 
-      const messages = [`${visibleStars.length} stars above horizon`, `${stars.length} HIP stars loaded`,`${objects.length} solar system objects`];
-
-      if (skyResult.status === "rejected")
-        messages.push("JPL: " + skyResult.reason.message);
+      const messages = [`${stars.length} HIP stars loaded`, `${visibleStars.length} stars above horizon`, `${objects.length} solar system objects`];
 
       if (starResult.status === "rejected")
-        messages.push("HIP: " + starResult.reason.message);
+        messages.push("HIP ERROR: " + starResult.reason.message);
+
+      if (skyResult.status === "rejected")
+        messages.push("JPL ERROR: " + skyResult.reason.message);
 
       status.textContent = messages.join(" // ");
+
+
+
+      
     } catch (error) 
     {
       status.textContent = "ERROR: " + error.message;
@@ -228,35 +237,35 @@ export function mountSky(page) {
     const hip = Number(search.value);
     const star = stars.find(s => s.hip === hip);
 
-    if (!Number.isInteger(hip) || !star) 
-    {
+    if (!Number.isInteger(hip) || !star) {
       status.textContent = `HIP ${search.value} not found in loaded catalogue`;
       return;
     }
 
-    inspect({ ...star, ...starPosition(star, latitude, longitude, observation) }, "star");}
+    inspect({ ...star, ...starPosition(star, latitude, longitude, observation) }, "star");
+  }
 
   $("sky-update").onclick = update;
   $("sky-find").onclick = findStar;
-  search.onkeydown = e => {if (e.key === "Enter") findStar();};
+  search.onkeydown = e => {
+    if (e.key === "Enter") findStar();};
 
-  target.onchange = () =>
-    inspect(objects.find(b => b.name === target.value));
+  target.onchange = () => inspect(objects.find(b => b.name === target.value));
 
   $("sky-location").onclick = () => 
     {
-    if (!navigator.geolocation) 
-    {
-      status.textContent = "geolocation not available";
+    if (!navigator.geolocation) {
+      status.textContent = "me cant know ur location :(";
       return;
     }
 
     status.textContent = "requesting location permission...";
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
+      ({ coords }) => 
+        {
         lat.value = coords.latitude.toFixed(4);
         lon.value = coords.longitude.toFixed(4);
-        status.textContent = "location received. updating...";
+        status.textContent = "i know where you live";
         update();
       }, () => status.textContent = "idk where you live :/"
     );
@@ -266,7 +275,8 @@ export function mountSky(page) {
     {
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.left, y = event.clientY - rect.top;
-    const w = canvas.clientWidth, r = Math.max(10, Math.min(w / 2 - 24, 196));
+    const w = canvas.clientWidth;
+    const r = Math.max(10, Math.min(w / 2 - 24, 196));
     const cx = w / 2, cy = 220;
     let closest = null, distance = 14;
 
@@ -289,7 +299,8 @@ export function mountSky(page) {
   };
 
   window.addEventListener("resize", draw);
-  draw();}
+  draw();
+}
 
 
 
