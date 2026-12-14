@@ -1,36 +1,34 @@
-
-import { mountSky } from "./instruments/sky/sky.js";
+import {mountSky} from "./instruments/sky/sky.js";
+import {mountNavigator} from "./instruments/navigator/navigator.js";
 
 const page = document.querySelector("#page");
-const modules = { live: mountSky };
+const status = document.querySelector("#status");
+const modules = {live:mountSky, navigator:mountNavigator};
 
-function route() 
-{
+function route() {
   const name = location.hash.slice(1) || "home";
 
-  if (name === "home") 
+  if (name === "home")
   {
     page.innerHTML = `
       <p class="section-title">System</p>
-      <p>Select</p>
+      <p>selct instrument</p>
       <p><a href="#live">[ CELESTIAL OBSERVATORY ]</a></p>
-      <p class="dim">others coming soon</p>`;
-  } else if (modules[name]) 
-  {
+      <p><a href="#navigator">[ DEEP SPACE NAVIGATOR ]</a></p>
+      <p class="dim">other instruments under development</p>`;
+  } else if (modules[name]) {
     modules[name](page);
-  } else 
-  {
+  } else {
     page.innerHTML = `<p>instrument not found</p>`;
   }
 
-  document.querySelector("#status").textContent = name.toUpperCase();
+  if (status) status.textContent = name.toUpperCase();
 }
 
 document.querySelector("#clock").textContent = new Date().toLocaleTimeString();
-setInterval(() => 
-  {
-  document.querySelector("#clock").textContent = new Date().toLocaleTimeString();
-}, 1000);
+
+
+setInterval(() => {document.querySelector("#clock").textContent = new Date().toLocaleTimeString();}, 1000);
 
 window.addEventListener("hashchange", route);
 route();

@@ -28,6 +28,41 @@ BODIES = [("Sun", 10), ("Moon", 301), ("Mercury", 199), ("Venus", 299),
     ("Uranus", 799), ("Neptune", 899)]
 
 
+
+@app.get("/api/exoplanets")
+async def exoplanets():
+    query = """
+    select top 5000
+    pl_name,hostname,pl_orbper,pl_orbsmax,pl_orbeccen,
+    pl_bmasse,pl_rade,pl_eqt,sy_dist,st_mass,st_rad,
+    st_teff,sy_snum,sy_pnum,disc_year,discoverymethod
+    from pscomppars
+    where pl_name is not null
+    order by hostname,pl_name
+    """
+
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            response = await client.get("https://exoplanetarchive.ipac.caltech.edu/TAP/sync", params={"query": query, "format": "json"})
+          
+            response.raise_for_status()
+            data = response.json()
+
+        if not isinstance(data, list):
+            raise ValueError("Unexpected archive response")
+
+
+      
+        return {"source": "NASA Exoplanet Archive",
+            "count": len(data),
+            "planets": data}
+
+    except (httpx.HTTPError, ValueError) as error:
+        raise HTTPException(502, detail=f"Exoplanet Archive: {error}")
+
+
+
+
 #so apparently Vizier or whatever in strasbourg got hacked
 
 def parse_hipparcos_tsv(content):
