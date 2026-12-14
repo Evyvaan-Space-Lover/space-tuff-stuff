@@ -22,9 +22,135 @@ BODIES = [("Sun", 10), ("Moon", 301), ("Mercury", 199), ("Venus", 299),
     ("Mars", 499), ("Jupiter", 599), ("Saturn", 699),
     ("Uranus", 799), ("Neptune", 899)]
 
-@app.get("/")
-def home():
-    return FileResponse(ROOT / "index.html")
+
+#so apparently Vizier or whatever in strasbourg got hacked
+
+def parse_hipparcos_tsv(content):
+    lines = content.lstrip("\ufeff").splitlines()
+    header = None
+    start = 0
+
+    for i, line in enumerate(lines):
+        clean = line.strip().lstrip("#").strip()
+        cols = [x.strip().strip('"') for x in clean.split("\t")]
+        names = {x.upper() for x in cols}
+
+        if {"HIP", "RAICRS", "DEICRS", "VMAG"}.issubset(names):
+            header, start = cols, i + 1
+            break
+
+    if header is None:
+        raise ValueError("No Hipparcos header. Response begins: " + content[:1200])
+
+    data = []
+    for line in lines[start:]:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        values = line.split("\t")
+        if len(values) != len(header):
+            continue
+
+        row = dict(zip(header, [v.strip() for v in values]))
+        hip, ra, dec, mag = (
+            number(row.get(k, ""))
+            for k in ("HIP", "RAICRS", "DEICRS", "Vmag")
+        )
+
+        if None in (hip, ra, dec, mag):
+            continue
+
+        data.append({
+            "hip": int(hip), "ra": ra, "dec": dec,
+            "magnitude": mag,
+            "pmra": number(row.get("pmRA", "")) or 0,
+            "pmdec": number(row.get("pmDE", "")) or 0,
+            "parallax": number(row.get("Plx", ""))
+        })
+
+    if not data:
+        raise ValueError("Header found, but no usable star rows")
+
+    return data
+
+
+@app.get("/api/stars")
+async def stars():
+    global star_cache
+    if star_cache is not None:
+        return star_cache
+
+    params = {
+        "-source": "I/239/hip_main",
+        "-out": "HIP,RAICRS,DEICRS,Vmag,pmRA,pmDE,Plx",
+        "-out.max": "20000",
+        "-out.meta": "hu",
+        "Vmag": "<6.5"
+    }
+
+    errors = []
+    async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
+        for host in ("vizier.cfa.harvard.edu", "vizier.idia.ac.za"):
+            try:
+                response = await client.get(
+                    f"https://{host}/viz-bin/asu-tsv",
+                    params=params
+                )
+                response.raise_for_status()
+                data = parse_hipparcos_tsv(response.text)
+                break
+            except (httpx.HTTPError, ValueError) as error:
+                errors.append(f"{host}: {error}")
+        else:
+            raise HTTPException(502, detail="Hipparcos catalogue failed: " + " | ".join(errors))
+
+    star_cache = {
+        "source": "ESA Hipparcos Main Catalogue / CDS VizieR",
+        "epoch": 1991.25,
+        "count": len(data),
+        "limit": 6.5,
+        "stars": data
+    }
+    return star_cache
+
+
+    errors = []
+
+    async with httpx.AsyncClient(
+        timeout=45, follow_redirects=True,
+        headers={"User-Agent": "SpaceTuffStuff/1.0"}
+    ) as client:
+        for host in (
+            "vizier.cfa.harvard.edu",
+            "vizier.idia.ac.za"
+        ):
+            try:
+                response = await client.get(
+                    f"https://{host}/viz-bin/asu-tsv",
+                    params=params
+                )
+                response.raise_for_status()
+                data = parse_hipparcos_tsv(response.text)
+                break
+            except (httpx.HTTPError, ValueError, csv.Error) as error:
+                errors.append(f"{host}: {error}")
+        else:
+            raise HTTPException(
+                502,
+                detail="All Hipparcos mirrors failed: " + " | ".join(errors)
+            )
+
+    star_cache = {
+        "source": "ESA Hipparcos Main Catalogue / CDS VizieR mirror",
+        "epoch": 1991.25,
+        "count": len(data),
+        "limit": 6.5,
+        "stars": data
+    }
+
+    return star_cache
+
+
+
 
 @app.get("/style.css")
 def css():
