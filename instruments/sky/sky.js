@@ -124,30 +124,29 @@ export function mountSky(page)
     
 
     // stars first cuz im a star and im biased
+    const starTints = ["#c5f5c9", "#d2e8d2", "#b9e3d8", "#dcebdc", "#c2dce0"];
+
     for (const star of visibleStars) 
     {
       const p = project(star.az, star.alt, cx, cy, r);
       const mag = Number(star.magnitude);
-      const size = Math.max(1.7, Math.min(4.5, 4.2 - mag * .34));
+      const size = Math.max(.8, Math.min(2.5, 2.5 - mag * .13));
 
-      ctx.fillStyle = "#c5f5c9";
-      ctx.shadowBlur = 7;
-      ctx.shadowColor = "#8fcf99";
+      ctx.fillStyle = starTints[star.hip % starTints.length];
+      ctx.shadowBlur = 3;
+      ctx.shadowColor = "#9fcfb0";
       ctx.beginPath();
       ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      if (star.magnitude < 1.5) 
-      {
-        ctx.fillText(`HIP ${star.hip}`, p.x + 6, p.y - 5);
-      }
+      if (star.magnitude < 1.5) ctx.fillText(`HIP ${star.hip}`, p.x + 5, p.y - 4);
 
       if (selected === `HIP ${star.hip}`) 
       {
         ctx.strokeStyle = "#fff";
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -231,6 +230,10 @@ export function mountSky(page)
       $("sky-update").disabled = false;
     }
   }
+
+
+
+  
 
   function findStar() 
   {

@@ -1,9 +1,9 @@
 :root {
   --screen:#030a05;
-  --green:#8fcf99;
-  --bright:#c5f5c9;
-  --dim:#4c8056;
-  --line:#24432c;
+  --green:#b0e6b5;
+  --bright:#e0ffe2;
+  --dim:#83b58b;
+  --line:#355b3d;
   --plastic:#85816f;
   --mono:"Courier New",monospace;
 }
@@ -81,3 +81,12 @@ th{color:var(--bright)}
  .sky-form label,.sky-form button{grid-column:span 2}
  .sky-details>div{font-size:11px}
 }
+
+
+#page { color:#b0e6b5; }
+#page .dim, .subtitle { color:#83b58b; }
+#page p, #page label, #page td { text-shadow:0 0 3px #8cff9b55; }
+#sky-map { filter:contrast(1.12) brightness(1.12); }
+#sky-status { color:#a8dcb0; }
+.sky-details>div span { color:#83b58b; }
+.sky-details>div b { color:#e0ffe2; }

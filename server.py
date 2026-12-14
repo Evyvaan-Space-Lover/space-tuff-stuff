@@ -1,4 +1,3 @@
-
 import asyncio
 import csv
 import io
@@ -13,6 +12,12 @@ from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).parent
 app = FastAPI()
+
+@app.get("/")
+def home():
+    return FileResponse(ROOT / "index.html")
+
+
 star_cache = None
 
 

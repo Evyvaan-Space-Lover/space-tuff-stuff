@@ -18,17 +18,13 @@ export function propagate(star, date)
 
   return {
     ra: wrap(star.ra + (Math.abs(cosDec) > 1e-8 ? star.pmra * elapsed / (3600000 * cosDec) : 0)),
-    dec: Math.max(-90, Math.min(90, star.dec + star.pmdec * elapsed / 3600000))
-  };}
+    dec: Math.max(-90, Math.min(90, star.dec + star.pmdec * elapsed / 3600000))};}
 
 export function toHorizontal(ra, dec, latitude, longitude, date) 
 {
   const jd = date.getTime() / 86400000 + 2440587.5;
   const t = (jd - 2451545) / 36525;
-  const gmst = wrap(
-    280.46061837 + 360.98564736629 * (jd - 2451545)
-    + .000387933 * t * t - t * t * t / 38710000
-  );
+  const gmst = wrap(280.46061837 + 360.98564736629 * (jd - 2451545) + .000387933 * t * t - t * t * t / 38710000);
 
   const h = signed(gmst + longitude - ra) * rad;
   const d = dec * rad, lat = latitude * rad;
@@ -40,11 +36,11 @@ export function toHorizontal(ra, dec, latitude, longitude, date)
   return { az: wrap(azimuth * deg), alt: altitude * deg };
 }
 
-export function starPosition(star, latitude, longitude, date) {
+export function starPosition(star, latitude, longitude, date) 
+{
   const position = propagate(star, date);
   return {...position, ...toHorizontal(position.ra, position.dec, latitude, longitude, date)
-  };
-}
+  };}
 
 
 
