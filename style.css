@@ -90,3 +90,18 @@ th{color:var(--bright)}
 #sky-status { color:#a8dcb0; }
 .sky-details>div span { color:#83b58b; }
 .sky-details>div b { color:#e0ffe2; }
+
+
+.orbit-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.orbit-form label{display:grid;gap:5px;min-width:0;color:var(--dim);font-size:11px}
+.orbit-form input,.orbit-form select{width:100%;min-width:0}
+.orbit-form button{min-height:38px}
+.orbit-canvas{margin:12px 0}
+
+@media(max-width:650px)
+{
+  .orbit-form{grid-template-columns:1fr 1fr}
+  .orbit-form button{grid-column:span 2}
+}
+
+/*why css always so fricking messy. like css is supposed to look tuff wym*/
