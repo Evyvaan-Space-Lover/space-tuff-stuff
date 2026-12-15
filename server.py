@@ -1,28 +1,28 @@
 import asyncio
 import csv
 import io
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
+from urllib.parse import unquote, urljoin, urlparse
 
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-import re
-from html.parser import HTMLParser
-from urllib.parse import unquote, urljoin, urlparse
-
 ROOT = Path(__file__).parent
 app = FastAPI()
+
 
 @app.get("/")
 def home():
     return FileResponse(ROOT / "index.html")
 
+
 class CallistoHTMLParser(HTMLParser):
-  
     def __init__(self):
         super().__init__()
         self.links = []
@@ -41,14 +41,17 @@ async def radio_observations(date: str):
         raise HTTPException(400, "Date must be YYYYMMDD")
 
     try:
-        datetime.strptime(date, "%Y%m%d") #sjoqoiwndnf
+        datetime.strptime(date, "%Y%m%d")
     except ValueError:
         raise HTTPException(400, "Invalid calendar date")
 
     archive_url = f"https://soleil.i4ds.ch/solarradio/callistoQuicklooks/?date={date}"
 
     try:
-        async with httpx.AsyncClient(timeout=30, follow_redirects=True, headers={"User-Agent": "SpaceTuffStuff/1.0"} ) as client:
+        async with httpx.AsyncClient(
+            timeout=30,
+            follow_redirects=True,
+            headers={"User-Agent": "SpaceTuffStuff/1.0"}) as client:
             response = await client.get(archive_url)
             response.raise_for_status()
 
@@ -60,21 +63,35 @@ async def radio_observations(date: str):
 
     observations = {}
 
-    pattern = re.compile(r"^(?P<station>.+?)_(?P<date>\d{8})_" r"(?P<time>\d{6})_(?P<code>\d{2})\.fit(?:\.gz)?$", re.IGNORECASE)
+    pattern = re.compile(
+        r"^(?P<station>.+?)_(?P<date>\d{8})_"
+        r"(?P<time>\d{6})_(?P<code>\d{2})$",
+        re.IGNORECASE)
 
     for link in parser.links:
         url = urljoin(archive_url, link)
-      
         parsed = urlparse(url)
 
         if parsed.hostname != "soleil.i4ds.ch":
             continue
 
-        filename = unquote(Path(parsed.path).name)
-        is_preview = filename.lower().endswith(".png")
-        clean_name = filename[:-4] if is_preview else filename
+        filename = unquote(Path(parsed.path).name).lower()
+
+        is_preview = filename.endswith((".png", ".jpg", ".jpeg"))
+        is_fits = filename.endswith((".fit", ".fit.gz"))
+
+        if not (is_preview or is_fits):
+            continue
+
+        clean_name = filename
+
+        for suffix in (".fit.gz", ".fit", ".png", ".jpg", ".jpeg"):
+            if clean_name.endswith(suffix):
+                clean_name = clean_name[:-len(suffix)]
+                break
 
         match = pattern.match(clean_name)
+
         if not match or match.group("date") != date:
             continue
 
@@ -91,11 +108,11 @@ async def radio_observations(date: str):
 
         if is_preview:
             item["quicklook_url"] = url
-          
-        elif filename.lower().endswith((".fit", ".fit.gz")):
+
+        if is_fits:
             item["fits_url"] = url
 
-    results = sorted(observations.values(), key=lambda item: (item["time"], item["station"]),reverse=True)
+    results = sorted(observations.values(), key=lambda item: (item["time"], item["station"]), reverse=True)
 
     for item in results:
         t = item["time"]
@@ -111,13 +128,16 @@ async def radio_observations(date: str):
 
 star_cache = None
 
-
-
-
-BODIES = [("Sun", 10), ("Moon", 301), ("Mercury", 199), ("Venus", 299),
-    ("Mars", 499), ("Jupiter", 599), ("Saturn", 699),
-    ("Uranus", 799), ("Neptune", 899)]
-
+BODIES = [
+    ("Sun", 10),
+    ("Moon", 301),
+    ("Mercury", 199),
+    ("Venus", 299),
+    ("Mars", 499),
+    ("Jupiter", 599),
+    ("Saturn", 699),
+    ("Uranus", 799),
+    ("Neptune", 899)]
 
 
 @app.get("/api/exoplanets")
@@ -134,17 +154,18 @@ async def exoplanets():
 
     try:
         async with httpx.AsyncClient(timeout=60) as client:
-            response = await client.get("https://exoplanetarchive.ipac.caltech.edu/TAP/sync", params={"query": query, "format": "json"})
-          
+            response = await client.get(
+                "https://exoplanetarchive.ipac.caltech.edu/TAP/sync",
+                params={"query": query, "format": "json"}
+            )
             response.raise_for_status()
             data = response.json()
 
         if not isinstance(data, list):
             raise ValueError("Unexpected archive response")
 
-
-      
-        return {"source": "NASA Exoplanet Archive",
+        return {
+            "source": "NASA Exoplanet Archive",
             "count": len(data),
             "planets": data}
 
@@ -152,9 +173,13 @@ async def exoplanets():
         raise HTTPException(502, detail=f"Exoplanet Archive: {error}")
 
 
+def number(value):
+    try:
+        return float(value.strip()) if value.strip().lower() not in ("", "n.a.") else None
+      
+    except (ValueError, AttributeError):
+        return None
 
-
-#so apparently Vizier or whatever in strasbourg got hacked
 
 def parse_hipparcos_tsv(content):
     lines = content.lstrip("\ufeff").splitlines()
@@ -162,6 +187,7 @@ def parse_hipparcos_tsv(content):
     start = 0
 
     for i, line in enumerate(lines):
+      
         clean = line.strip().lstrip("#").strip()
         cols = [x.strip().strip('"') for x in clean.split("\t")]
         names = {x.upper() for x in cols}
@@ -174,29 +200,32 @@ def parse_hipparcos_tsv(content):
         raise ValueError("No Hipparcos header. Response begins: " + content[:1200])
 
     data = []
+
     for line in lines[start:]:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
+
         values = line.split("\t")
+
         if len(values) != len(header):
             continue
 
         row = dict(zip(header, [v.strip() for v in values]))
-        hip, ra, dec, mag = (
-            number(row.get(k, ""))
-            for k in ("HIP", "RAICRS", "DEICRS", "Vmag")
-        )
+
+        hip, ra, dec, mag = (number(row.get(k, ""))
+            for k in ("HIP", "RAICRS", "DEICRS", "Vmag"))
 
         if None in (hip, ra, dec, mag):
             continue
 
         data.append({
-            "hip": int(hip), "ra": ra, "dec": dec,
+            "hip": int(hip),
+            "ra": ra,
+            "dec": dec,
             "magnitude": mag,
             "pmra": number(row.get("pmRA", "")) or 0,
             "pmdec": number(row.get("pmDE", "")) or 0,
-            "parallax": number(row.get("Plx", ""))
-        })
+            "parallax": number(row.get("Plx", ""))})
 
     if not data:
         raise ValueError("Header found, but no usable star rows")
@@ -207,6 +236,7 @@ def parse_hipparcos_tsv(content):
 @app.get("/api/stars")
 async def stars():
     global star_cache
+
     if star_cache is not None:
         return star_cache
 
@@ -215,89 +245,51 @@ async def stars():
         "-out": "HIP,RAICRS,DEICRS,Vmag,pmRA,pmDE,Plx",
         "-out.max": "20000",
         "-out.meta": "hu",
-        "Vmag": "<6.5"
-    }
+        "Vmag": "<6.5"}
 
     errors = []
+
     async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
         for host in ("vizier.cfa.harvard.edu", "vizier.idia.ac.za"):
             try:
-                response = await client.get(
-                    f"https://{host}/viz-bin/asu-tsv",
-                    params=params
-                )
+                response = await client.get(f"https://{host}/viz-bin/asu-tsv", params=params)
+              
                 response.raise_for_status()
                 data = parse_hipparcos_tsv(response.text)
+
+              
                 break
+
+              
             except (httpx.HTTPError, ValueError) as error:
                 errors.append(f"{host}: {error}")
         else:
-            raise HTTPException(502, detail="Hipparcos catalogue failed: " + " | ".join(errors))
+            raise HTTPException(
+                502,
+                detail="Hipparcos catalogue failed: " + " | ".join(errors)
+            )
 
     star_cache = {
         "source": "ESA Hipparcos Main Catalogue / CDS VizieR",
         "epoch": 1991.25,
         "count": len(data),
         "limit": 6.5,
-        "stars": data
-    }
-    return star_cache
-
-
-    errors = []
-
-    async with httpx.AsyncClient(
-        timeout=45, follow_redirects=True,
-        headers={"User-Agent": "SpaceTuffStuff/1.0"}
-    ) as client:
-        for host in (
-            "vizier.cfa.harvard.edu",
-            "vizier.idia.ac.za"
-        ):
-            try:
-                response = await client.get(
-                    f"https://{host}/viz-bin/asu-tsv",
-                    params=params
-                )
-                response.raise_for_status()
-                data = parse_hipparcos_tsv(response.text)
-                break
-            except (httpx.HTTPError, ValueError, csv.Error) as error:
-                errors.append(f"{host}: {error}")
-        else:
-            raise HTTPException(
-                502,
-                detail="All Hipparcos mirrors failed: " + " | ".join(errors)
-            )
-
-    star_cache = {
-        "source": "ESA Hipparcos Main Catalogue / CDS VizieR mirror",
-        "epoch": 1991.25,
-        "count": len(data),
-        "limit": 6.5,
-        "stars": data
-    }
+        "stars": data}
 
     return star_cache
-
-
 
 
 @app.get("/style.css")
 def css():
     return FileResponse(ROOT / "style.css")
 
+
 @app.get("/app.js")
 def js():
     return FileResponse(ROOT / "app.js")
 
-app.mount("/instruments", StaticFiles(directory=ROOT / "instruments"), name="instruments")
 
-def number(value):
-    try:
-        return float(value.strip()) if value.strip().lower() not in ("", "n.a.") else None
-    except (ValueError, AttributeError):
-        return None
+app.mount("/instruments", StaticFiles(directory=ROOT / "instruments"), name="instruments")
 
 
 async def get_position(client, name, ident, lat, lon, moment):
@@ -318,31 +310,30 @@ async def get_position(client, name, ident, lat, lon, moment):
         "ANG_FORMAT": "'DEG'",
         "RANGE_UNITS": "'AU'",
         "APPARENT": "'AIRLESS'"}
-
-
   
+
     for attempt in range(3):
         try:
-            response = await client.get(
-                "https://ssd.jpl.nasa.gov/api/horizons.api",
-                params=params
-            )
+            response = await client.get("https://ssd.jpl.nasa.gov/api/horizons.api", params=params)
+
             if response.status_code >= 500 and attempt < 2:
                 await asyncio.sleep(1.5 * (attempt + 1))
                 continue
+
             response.raise_for_status()
             break
+
         except httpx.TransportError:
             if attempt == 2:
                 raise
             await asyncio.sleep(1.5 * (attempt + 1))
 
-  
     data = response.json()
     result = data.get("result", "")
 
     if data.get("error"):
         raise ValueError(data["error"])
+
     if "$$SOE" not in result or "$$EOE" not in result:
         raise ValueError(result[-500:] or "No ephemeris table")
 
@@ -370,15 +361,19 @@ async def get_position(client, name, ident, lat, lon, moment):
 
 
 @app.get("/api/sky")
+
 async def sky(lat: float, lon: float, time: str):
     if abs(lat) > 90 or abs(lon) > 180:
         raise HTTPException(400, "Invalid coordinates")
 
     try:
         moment = datetime.fromisoformat(time.replace("Z", "+00:00"))
+
         if moment.tzinfo is None:
             raise ValueError()
+
         moment = moment.astimezone(timezone.utc)
+
     except ValueError:
         raise HTTPException(400, "Invalid observation time")
 
@@ -389,9 +384,13 @@ async def sky(lat: float, lon: float, time: str):
             async with semaphore:
                 return await get_position(client, name, ident, lat, lon, moment)
 
-        results = await asyncio.gather(*(fetch(name, ident) for name, ident in BODIES), return_exceptions=True)
+        results = await asyncio.gather(
+            *(fetch(name, ident) for name, ident in BODIES),
+            return_exceptions=True
+        )
 
     objects = [r for r in results if isinstance(r, dict)]
+
     failed = {
         BODIES[i][0]: str(r)
         for i, r in enumerate(results)
@@ -426,7 +425,8 @@ def parse_votable(content):
                 child.tag.rsplit("}", 1)[-1] == "DATA"
                 for child in node.iter()
             )
-        ), None
+        ),
+        None
     )
 
     if table is None:
@@ -435,7 +435,8 @@ def parse_votable(content):
     fields = [
         node.attrib.get("name") or node.attrib.get("ID") or ""
         for node in table.iter()
-        if node.tag.rsplit("}", 1)[-1] == "FIELD"]
+        if node.tag.rsplit("}", 1)[-1] == "FIELD"
+    ]
 
     available = {name.upper(): name for name in fields}
 
@@ -446,13 +447,15 @@ def parse_votable(content):
         "Vmag": ("Vmag",),
         "pmRA": ("pmRA",),
         "pmDE": ("pmDE",),
-        "Plx": ("Plx",)
-    }
+        "Plx": ("Plx",)}
 
     columns = {
         key: next(
-            (available.get(alias.upper()) for alias in choices
-             if available.get(alias.upper())),
+            (
+                available.get(alias.upper())
+                for alias in choices
+                if available.get(alias.upper())
+            ),
             None
         )
         for key, choices in aliases.items()
@@ -469,7 +472,8 @@ def parse_votable(content):
         (
             node for node in table.iter()
             if node.tag.rsplit("}", 1)[-1] == "TABLEDATA"
-        ), None
+        ),
+        None
     )
 
     if tabledata is None:
@@ -481,7 +485,8 @@ def parse_votable(content):
         values = [
             (td.text or "").strip()
             for td in tr
-            if td.tag.rsplit("}", 1)[-1] == "TD"]
+            if td.tag.rsplit("}", 1)[-1] == "TD"
+        ]
 
         if len(values) < len(fields):
             continue
@@ -490,7 +495,8 @@ def parse_votable(content):
 
         hip, ra, dec, mag = (
             number(row.get(columns[key], ""))
-            for key in ("HIP", "RAICRS", "DEICRS", "Vmag"))
+            for key in ("HIP", "RAICRS", "DEICRS", "Vmag")
+        )
 
         if None in (hip, ra, dec, mag):
             continue
@@ -507,17 +513,26 @@ def parse_votable(content):
     if not data:
         raise ValueError("VizieR returned no usable Hipparcos rows")
 
+
+
+
+  
     return data
 
 
 @app.get("/api/stars")
-async def stars():
+async def stars_votable():
     global star_cache
 
     if star_cache is not None:
         return star_cache
 
-    params = {"-source": "I/239/hip_main", "-out": "HIP,RAICRS,DEICRS,Vmag,pmRA,pmDE,Plx", "-out.max": "20000", "-out.meta": "hu","Vmag": "<6.5"}
+    params = {
+        "-source": "I/239/hip_main",
+        "-out": "HIP,RAICRS,DEICRS,Vmag,pmRA,pmDE,Plx",
+        "-out.max": "20000",
+        "-out.meta": "hu",
+        "Vmag": "<6.5"}
 
     errors = []
 
@@ -528,22 +543,18 @@ async def stars():
                 response.raise_for_status()
                 data = parse_votable(response.text)
                 break
+
             except (httpx.HTTPError, ET.ParseError, ValueError) as error:
                 errors.append(f"{host}: {error}")
+
         else:
             raise HTTPException(502, detail="Star catalogue unavailable: " + "; ".join(errors))
 
-
-  
     star_cache = {
         "source": "ESA Hipparcos Main Catalogue / CDS VizieR",
         "epoch": 1991.25,
         "count": len(data),
         "limit": 6.5,
-        "stars": data
-    }
-
-
-  
+        "stars": data}
 
     return star_cache
