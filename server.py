@@ -10,6 +10,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+import re
+from html.parser import HTMLParser
+from urllib.parse import unquote, urljoin, urlparse
+
 ROOT = Path(__file__).parent
 app = FastAPI()
 
