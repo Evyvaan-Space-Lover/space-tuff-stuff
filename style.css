@@ -105,3 +105,19 @@ th{color:var(--bright)}
 }
 
 /*why css always so fricking messy. like css is supposed to look tuff wym*/
+
+
+.radio-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.radio-controls label{display:grid;gap:5px;color:var(--dim);font-size:11px}
+.radio-controls input{max-width:220px}
+
+
+#radio-observation{width:100%;max-width:520px;margin:10px 0}
+
+.radio-details{max-width:600px;margin:14px 0}
+.radio-details>div{display:flex;justify-content:space-between;gap:15px;padding:7px 0;border-bottom:1px solid var(--line)}
+.radio-details span{color:var(--dim)}
+.radio-details b{color:var(--bright);font-weight:normal;text-align:right}
+
+
+#radio-preview img{display:block;width:100%;height:auto;max-width:100%;margin:12px 0;border:1px solid var(--line)}

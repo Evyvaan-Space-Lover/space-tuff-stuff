@@ -21,6 +21,93 @@ app = FastAPI()
 def home():
     return FileResponse(ROOT / "index.html")
 
+class CallistoHTMLParser(HTMLParser):
+  
+    def __init__(self):
+        super().__init__()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        for key in ("href", "src"):
+            value = attrs.get(key)
+            if value:
+                self.links.append(value)
+
+
+@app.get("/api/radio/observations")
+async def radio_observations(date: str):
+    if not re.fullmatch(r"\d{8}", date):
+        raise HTTPException(400, "Date must be YYYYMMDD")
+
+    try:
+        datetime.strptime(date, "%Y%m%d") #sjoqoiwndnf
+    except ValueError:
+        raise HTTPException(400, "Invalid calendar date")
+
+    archive_url = f"https://soleil.i4ds.ch/solarradio/callistoQuicklooks/?date={date}"
+
+    try:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=True, headers={"User-Agent": "SpaceTuffStuff/1.0"} ) as client:
+            response = await client.get(archive_url)
+            response.raise_for_status()
+
+        parser = CallistoHTMLParser()
+        parser.feed(response.text)
+
+    except (httpx.HTTPError, ValueError) as error:
+        raise HTTPException(502, f"e-CALLISTO archive error: {error}")
+
+    observations = {}
+
+    pattern = re.compile(r"^(?P<station>.+?)_(?P<date>\d{8})_" r"(?P<time>\d{6})_(?P<code>\d{2})\.fit(?:\.gz)?$", re.IGNORECASE)
+
+    for link in parser.links:
+        url = urljoin(archive_url, link)
+      
+        parsed = urlparse(url)
+
+        if parsed.hostname != "soleil.i4ds.ch":
+            continue
+
+        filename = unquote(Path(parsed.path).name)
+        is_preview = filename.lower().endswith(".png")
+        clean_name = filename[:-4] if is_preview else filename
+
+        match = pattern.match(clean_name)
+        if not match or match.group("date") != date:
+            continue
+
+        info = match.groupdict()
+        key = f"{info['station']}_{info['date']}_{info['time']}_{info['code']}"
+
+        item = observations.setdefault(key, {
+            "station": info["station"],
+            "date": info["date"],
+            "time": info["time"],
+            "code": info["code"],
+            "quicklook_url": None,
+            "fits_url": None})
+
+        if is_preview:
+            item["quicklook_url"] = url
+          
+        elif filename.lower().endswith((".fit", ".fit.gz")):
+            item["fits_url"] = url
+
+    results = sorted(observations.values(), key=lambda item: (item["time"], item["station"]),reverse=True)
+
+    for item in results:
+        t = item["time"]
+        item["time_utc"] = f"{t[:2]}:{t[2:4]}:{t[4:6]}"
+
+    return {
+        "source": "e-CALLISTO",
+        "archive_url": archive_url,
+        "date": date,
+        "count": len(results),
+        "observations": results}
+
 
 star_cache = None
 
