@@ -3,10 +3,9 @@ import csv
 import io
 import re
 from datetime import datetime, timezone
-from pathlib import Path
-import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
-from urllib.parse import unquote, urljoin, urlparse
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urljoin, urlparse
 
 import httpx
 from fastapi import FastAPI, HTTPException
@@ -15,6 +14,24 @@ from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).parent
 app = FastAPI()
+
+# e-CALLISTO filenames include the complete suffix:
+# STATION_YYYYMMDD_HHMMSS_CODE.fit.gz
+# STATION_YYYYMMDD_HHMMSS_CODE.fit.gz.png
+
+
+CALLISTO_FILE_RE = re.compile(
+    r"(?P<station>[^/\\\s\"'<>?]+?)_"
+    r"(?P<date>\d{8})_"
+    r"(?P<time>\d{6})_"
+    r"(?P<code>\d{2})"
+    r"(?P<extension>\.fit(?:\.gz)?(?:\.png)?|\.png|\.jpe?g)$",
+    re.IGNORECASE)
+
+CALLISTO_FILE_SCAN = re.compile(
+    r"(?P<filename>[^/\\\s\"'<>?]+?_"
+    r"\d{8}_\d{6}_\d{2}"
+    r"\.(?:fit(?:\.gz)?(?:\.png)?|png|jpe?g))", re.IGNORECASE)
 
 
 @app.get("/")
@@ -26,13 +43,48 @@ class CallistoHTMLParser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links = []
+        self.text = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        for key in ("href", "src"):
+
+        for key in ("href", "src", "data-src", "data-href"):
             value = attrs.get(key)
             if value:
                 self.links.append(value)
+
+    def handle_data(self, data):
+        value = data.strip()
+        if value:
+            self.text.append(value)
+
+
+def callisto_filenames(value):
+    """Find complete CALLISTO filenames in a URL or a piece of page text."""
+    value = unquote(str(value))
+    parsed = urlparse(value)
+    candidates = []
+
+    if parsed.path:
+        candidates.append(Path(parsed.path).name)
+
+    for values in parse_qs(parsed.query).values():
+        for item in values:
+            item_path = urlparse(unquote(item)).path
+            if item_path:
+                candidates.append(Path(item_path).name)
+
+    candidates.extend(match.group("filename")
+        for match in CALLISTO_FILE_SCAN.finditer(value))
+
+    found = []
+
+    for candidate in candidates:
+        candidate = unquote(candidate)
+        if CALLISTO_FILE_RE.fullmatch(candidate) and candidate not in found:
+            found.append(candidate)
+
+    return found
 
 
 @app.get("/api/radio/observations")
@@ -45,74 +97,94 @@ async def radio_observations(date: str):
     except ValueError:
         raise HTTPException(400, "Invalid calendar date")
 
-    archive_url = f"https://soleil.i4ds.ch/solarradio/callistoQuicklooks/?date={date}"
+    archive_url = ("https://soleil.i4ds.ch/solarradio/" f"callistoQuicklooks/?date={date}")
 
     try:
-        async with httpx.AsyncClient(
-            timeout=30,
-            follow_redirects=True,
-            headers={"User-Agent": "SpaceTuffStuff/1.0"}) as client:
+        async with httpx.AsyncClient(timeout=40, follow_redirects=True, headers={"User-Agent": "SpaceTuffStuff/1.0"}) as client:
             response = await client.get(archive_url)
             response.raise_for_status()
 
+        page_url = str(response.url)
         parser = CallistoHTMLParser()
         parser.feed(response.text)
 
     except (httpx.HTTPError, ValueError) as error:
         raise HTTPException(502, f"e-CALLISTO archive error: {error}")
 
-    observations = {}
+    allowed_hosts = {urlparse(page_url).hostname, "soleil.i4ds.ch", "soleil80.cs.technik.fhnw.ch"}
 
-    pattern = re.compile(
-        r"^(?P<station>.+?)_(?P<date>\d{8})_"
-        r"(?P<time>\d{6})_(?P<code>\d{2})$",
-        re.IGNORECASE)
+  
+    candidate_files = {}
 
+  
     for link in parser.links:
-        url = urljoin(archive_url, link)
-        parsed = urlparse(url)
+        resolved_url = urljoin(page_url, link)
+        parsed = urlparse(resolved_url)
 
-        if parsed.hostname != "soleil.i4ds.ch":
+        if parsed.hostname not in allowed_hosts:
             continue
 
-        filename = unquote(Path(parsed.path).name).lower()
+        for filename in callisto_filenames(link):
+            candidate_files.setdefault(filename, resolved_url)
 
-        is_preview = filename.endswith((".png", ".jpg", ".jpeg"))
-        is_fits = filename.endswith((".fit", ".fit.gz"))
+  
+    for text in parser.text:
+        for filename in callisto_filenames(text):
+            candidate_files.setdefault(filename, urljoin(page_url, filename))
 
-        if not (is_preview or is_fits):
-            continue
+    observations = {}
+    date_files = []
+    preview_ranks = {}
 
-        clean_name = filename
+    for filename, file_url in candidate_files.items():
+        match = CALLISTO_FILE_RE.fullmatch(filename)
 
-        for suffix in (".fit.gz", ".fit", ".png", ".jpg", ".jpeg"):
-            if clean_name.endswith(suffix):
-                clean_name = clean_name[:-len(suffix)]
-                break
-
-        match = pattern.match(clean_name)
-
-        if not match or match.group("date") != date:
+        if not match:
             continue
 
         info = match.groupdict()
-        key = f"{info['station']}_{info['date']}_{info['time']}_{info['code']}"
+
+        if info["date"] != date:
+            continue
+
+        date_files.append(filename)
+
+        station = info["station"]
+        time = info["time"]
+        code = info["code"]
+        extension = info["extension"].lower()
+
+        is_preview = extension.endswith((".png", ".jpg", ".jpeg"))
+        is_fits = extension in (".fit", ".fit.gz")
+
+        key = (station.casefold(), date, time, code)
 
         item = observations.setdefault(key, {
-            "station": info["station"],
-            "date": info["date"],
-            "time": info["time"],
-            "code": info["code"],
+            "station": station,
+            "date": date,
+            "time": time,
+            "code": code,
             "quicklook_url": None,
-            "fits_url": None})
+            "fits_url": None
+        })
 
         if is_preview:
-            item["quicklook_url"] = url
+            rank = {".fit.gz.png": 3, ".fit.png": 2,  ".png": 1, ".jpeg": 0, ".jpg": 0}.get(extension, 0)
 
+
+          
+            if rank > preview_ranks.get(key, -1):
+                item["quicklook_url"] = file_url
+                preview_ranks[key] = rank
+
+
+
+      
         if is_fits:
-            item["fits_url"] = url
+            if not item["fits_url"] or extension == ".fit.gz":
+                item["fits_url"] = file_url
 
-    results = sorted(observations.values(), key=lambda item: (item["time"], item["station"]), reverse=True)
+    results = sorted(observations.values(), key=lambda item: (item["time"], item["station"]),reverse=True)
 
     for item in results:
         t = item["time"]
@@ -123,7 +195,17 @@ async def radio_observations(date: str):
         "archive_url": archive_url,
         "date": date,
         "count": len(results),
-        "observations": results}
+        "observations": results,
+        "debug": {
+            "page_status": response.status_code,
+            "page_url": page_url,
+            "content_type": response.headers.get("content-type", ""),
+            "links_found": len(parser.links),
+            "recognized_filenames": len(candidate_files),
+            "files_for_requested_date": len(date_files),
+            "sample_filenames": list(candidate_files.keys())[:8]
+        }
+    }
 
 
 star_cache = None
@@ -137,9 +219,10 @@ BODIES = [
     ("Jupiter", 599),
     ("Saturn", 699),
     ("Uranus", 799),
-    ("Neptune", 899)]
+    ("Neptune", 899)
+]
 
-
+#exoplanet database
 @app.get("/api/exoplanets")
 async def exoplanets():
     query = """
@@ -154,10 +237,7 @@ async def exoplanets():
 
     try:
         async with httpx.AsyncClient(timeout=60) as client:
-            response = await client.get(
-                "https://exoplanetarchive.ipac.caltech.edu/TAP/sync",
-                params={"query": query, "format": "json"}
-            )
+            response = await client.get("https://exoplanetarchive.ipac.caltech.edu/TAP/sync", params={"query": query, "format": "json"})
             response.raise_for_status()
             data = response.json()
 
@@ -167,7 +247,8 @@ async def exoplanets():
         return {
             "source": "NASA Exoplanet Archive",
             "count": len(data),
-            "planets": data}
+            "planets": data
+        }
 
     except (httpx.HTTPError, ValueError) as error:
         raise HTTPException(502, detail=f"Exoplanet Archive: {error}")
@@ -176,7 +257,6 @@ async def exoplanets():
 def number(value):
     try:
         return float(value.strip()) if value.strip().lower() not in ("", "n.a.") else None
-      
     except (ValueError, AttributeError):
         return None
 
@@ -187,7 +267,6 @@ def parse_hipparcos_tsv(content):
     start = 0
 
     for i, line in enumerate(lines):
-      
         clean = line.strip().lstrip("#").strip()
         cols = [x.strip().strip('"') for x in clean.split("\t")]
         names = {x.upper() for x in cols}
@@ -212,8 +291,10 @@ def parse_hipparcos_tsv(content):
 
         row = dict(zip(header, [v.strip() for v in values]))
 
-        hip, ra, dec, mag = (number(row.get(k, ""))
-            for k in ("HIP", "RAICRS", "DEICRS", "Vmag"))
+        hip, ra, dec, mag = (
+            number(row.get(k, ""))
+            for k in ("HIP", "RAICRS", "DEICRS", "Vmag")
+        )
 
         if None in (hip, ra, dec, mag):
             continue
@@ -225,7 +306,8 @@ def parse_hipparcos_tsv(content):
             "magnitude": mag,
             "pmra": number(row.get("pmRA", "")) or 0,
             "pmdec": number(row.get("pmDE", "")) or 0,
-            "parallax": number(row.get("Plx", ""))})
+            "parallax": number(row.get("Plx", ""))
+        })
 
     if not data:
         raise ValueError("Header found, but no usable star rows")
@@ -245,24 +327,25 @@ async def stars():
         "-out": "HIP,RAICRS,DEICRS,Vmag,pmRA,pmDE,Plx",
         "-out.max": "20000",
         "-out.meta": "hu",
-        "Vmag": "<6.5"}
+        "Vmag": "<6.5"
+    }
 
     errors = []
 
     async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
         for host in ("vizier.cfa.harvard.edu", "vizier.idia.ac.za"):
             try:
-                response = await client.get(f"https://{host}/viz-bin/asu-tsv", params=params)
-              
+                response = await client.get(
+                    f"https://{host}/viz-bin/asu-tsv",
+                    params=params
+                )
                 response.raise_for_status()
                 data = parse_hipparcos_tsv(response.text)
-
-              
                 break
 
-              
             except (httpx.HTTPError, ValueError) as error:
                 errors.append(f"{host}: {error}")
+
         else:
             raise HTTPException(
                 502,
@@ -274,7 +357,8 @@ async def stars():
         "epoch": 1991.25,
         "count": len(data),
         "limit": 6.5,
-        "stars": data}
+        "stars": data
+    }
 
     return star_cache
 
@@ -289,7 +373,11 @@ def js():
     return FileResponse(ROOT / "app.js")
 
 
-app.mount("/instruments", StaticFiles(directory=ROOT / "instruments"), name="instruments")
+app.mount(
+    "/instruments",
+    StaticFiles(directory=ROOT / "instruments"),
+    name="instruments"
+)
 
 
 async def get_position(client, name, ident, lat, lon, moment):
@@ -309,12 +397,15 @@ async def get_position(client, name, ident, lat, lon, moment):
         "CSV_FORMAT": "'YES'",
         "ANG_FORMAT": "'DEG'",
         "RANGE_UNITS": "'AU'",
-        "APPARENT": "'AIRLESS'"}
-  
+        "APPARENT": "'AIRLESS'"
+    }
 
     for attempt in range(3):
         try:
-            response = await client.get("https://ssd.jpl.nasa.gov/api/horizons.api", params=params)
+            response = await client.get(
+                "https://ssd.jpl.nasa.gov/api/horizons.api",
+                params=params
+            )
 
             if response.status_code >= 500 and attempt < 2:
                 await asyncio.sleep(1.5 * (attempt + 1))
@@ -357,11 +448,11 @@ async def get_position(client, name, ident, lat, lon, moment):
         "range_rate": number(row[11]),
         "sky_motion": number(row[12]),
         "motion_angle": number(row[13]),
-        "relative_velocity_angle": number(row[14])}
+        "relative_velocity_angle": number(row[14])
+    }
 
 
 @app.get("/api/sky")
-
 async def sky(lat: float, lon: float, time: str):
     if abs(lat) > 90 or abs(lon) > 180:
         raise HTTPException(400, "Invalid coordinates")
@@ -394,10 +485,14 @@ async def sky(lat: float, lon: float, time: str):
     failed = {
         BODIES[i][0]: str(r)
         for i, r in enumerate(results)
-        if isinstance(r, Exception)}
+        if isinstance(r, Exception)
+    }
 
     if not objects:
-        raise HTTPException(502, detail={"message": "No usable JPL positions", "errors": failed})
+        raise HTTPException(
+            502,
+            detail={"message": "No usable JPL positions", "errors": failed}
+        )
 
     return {
         "source": "NASA/JPL Horizons",
@@ -412,149 +507,3 @@ async def sky(lat: float, lon: float, time: str):
         "objects": objects,
         "failed": failed
     }
-
-
-def parse_votable(content):
-    root = ET.fromstring(content)
-
-    table = next(
-        (
-            node for node in root.iter()
-            if node.tag.rsplit("}", 1)[-1] == "TABLE"
-            and any(
-                child.tag.rsplit("}", 1)[-1] == "DATA"
-                for child in node.iter()
-            )
-        ),
-        None
-    )
-
-    if table is None:
-        raise ValueError("VizieR response has no result table")
-
-    fields = [
-        node.attrib.get("name") or node.attrib.get("ID") or ""
-        for node in table.iter()
-        if node.tag.rsplit("}", 1)[-1] == "FIELD"
-    ]
-
-    available = {name.upper(): name for name in fields}
-
-    aliases = {
-        "HIP": ("HIP",),
-        "RAICRS": ("RAICRS", "RAdeg"),
-        "DEICRS": ("DEICRS", "DEdeg"),
-        "Vmag": ("Vmag",),
-        "pmRA": ("pmRA",),
-        "pmDE": ("pmDE",),
-        "Plx": ("Plx",)}
-
-    columns = {
-        key: next(
-            (
-                available.get(alias.upper())
-                for alias in choices
-                if available.get(alias.upper())
-            ),
-            None
-        )
-        for key, choices in aliases.items()
-    }
-
-    missing = [
-        key for key in ("HIP", "RAICRS", "DEICRS", "Vmag")
-        if columns[key] is None]
-
-    if missing:
-        raise ValueError("Missing columns: " + ", ".join(missing) + ". Received: " + ", ".join(fields))
-
-    tabledata = next(
-        (
-            node for node in table.iter()
-            if node.tag.rsplit("}", 1)[-1] == "TABLEDATA"
-        ),
-        None
-    )
-
-    if tabledata is None:
-        raise ValueError("VizieR response has no TABLEDATA section")
-
-    data = []
-
-    for tr in tabledata:
-        values = [
-            (td.text or "").strip()
-            for td in tr
-            if td.tag.rsplit("}", 1)[-1] == "TD"
-        ]
-
-        if len(values) < len(fields):
-            continue
-
-        row = dict(zip(fields, values))
-
-        hip, ra, dec, mag = (
-            number(row.get(columns[key], ""))
-            for key in ("HIP", "RAICRS", "DEICRS", "Vmag")
-        )
-
-        if None in (hip, ra, dec, mag):
-            continue
-
-        data.append({
-            "hip": int(hip),
-            "ra": ra,
-            "dec": dec,
-            "magnitude": mag,
-            "pmra": number(row.get(columns["pmRA"] or "", "")) or 0,
-            "pmdec": number(row.get(columns["pmDE"] or "", "")) or 0,
-            "parallax": number(row.get(columns["Plx"] or "", ""))})
-
-    if not data:
-        raise ValueError("VizieR returned no usable Hipparcos rows")
-
-
-
-
-  
-    return data
-
-
-@app.get("/api/stars")
-async def stars_votable():
-    global star_cache
-
-    if star_cache is not None:
-        return star_cache
-
-    params = {
-        "-source": "I/239/hip_main",
-        "-out": "HIP,RAICRS,DEICRS,Vmag,pmRA,pmDE,Plx",
-        "-out.max": "20000",
-        "-out.meta": "hu",
-        "Vmag": "<6.5"}
-
-    errors = []
-
-    async with httpx.AsyncClient(timeout=90, follow_redirects=True) as client:
-        for host in ("vizier.cfa.harvard.edu", "vizier.cds.unistra.fr"):
-            try:
-                response = await client.get(f"https://{host}/viz-bin/votable", params=params)
-                response.raise_for_status()
-                data = parse_votable(response.text)
-                break
-
-            except (httpx.HTTPError, ET.ParseError, ValueError) as error:
-                errors.append(f"{host}: {error}")
-
-        else:
-            raise HTTPException(502, detail="Star catalogue unavailable: " + "; ".join(errors))
-
-    star_cache = {
-        "source": "ESA Hipparcos Main Catalogue / CDS VizieR",
-        "epoch": 1991.25,
-        "count": len(data),
-        "limit": 6.5,
-        "stars": data}
-
-    return star_cache
