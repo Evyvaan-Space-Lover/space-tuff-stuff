@@ -1,3 +1,4 @@
+
 :root {
   --screen:#030a05;
   --green:#b0e6b5;
@@ -76,48 +77,105 @@ th{color:var(--bright)}
 .sky-details>div span{color:var(--dim)}
 .sky-details>div b{text-align:right;color:var(--bright);font-weight:normal}
 #sky-target{width:100%;max-width:350px}
+
 @media(max-width:500px){
  .sky-form{grid-template-columns:1fr 1fr}
  .sky-form label,.sky-form button{grid-column:span 2}
  .sky-details>div{font-size:11px}
 }
 
-
-#page { color:#b0e6b5; }
-#page .dim, .subtitle { color:#83b58b; }
-#page p, #page label, #page td { text-shadow:0 0 3px #8cff9b55; }
-#sky-map { filter:contrast(1.12) brightness(1.12); }
-#sky-status { color:#a8dcb0; }
-.sky-details>div span { color:#83b58b; }
-.sky-details>div b { color:#e0ffe2; }
-
+#page{color:#b0e6b5}
+#page .dim,.subtitle{color:#83b58b}
+#page p,#page label,#page td{text-shadow:0 0 3px #8cff9b55}
+#sky-map{filter:contrast(1.12) brightness(1.12)}
+#sky-status{color:#a8dcb0}
+.sky-details>div span{color:#83b58b}
+.sky-details>div b{color:#e0ffe2}
 
 .orbit-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
 .orbit-form label{display:grid;gap:5px;min-width:0;color:var(--dim);font-size:11px}
 .orbit-form input,.orbit-form select{width:100%;min-width:0}
 .orbit-form button{min-height:38px}
-.orbit-canvas{margin:12px 0}
 
-@media(max-width:650px)
-{
-  .orbit-form{grid-template-columns:1fr 1fr}
-  .orbit-form button{grid-column:span 2}
+@media(max-width:650px){
+ .orbit-form{grid-template-columns:1fr 1fr}
+ .orbit-form button{grid-column:span 2}
 }
 
-/*why css always so fricking messy. like css is supposed to look tuff wym*/
-
+/* why css always so fricking messy. like css is supposed to look tuff */
 
 .radio-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
 .radio-controls label{display:grid;gap:5px;color:var(--dim);font-size:11px}
 .radio-controls input{max-width:220px}
-
-
 #radio-observation{width:100%;max-width:520px;margin:10px 0}
-
 .radio-details{max-width:600px;margin:14px 0}
 .radio-details>div{display:flex;justify-content:space-between;gap:15px;padding:7px 0;border-bottom:1px solid var(--line)}
 .radio-details span{color:var(--dim)}
 .radio-details b{color:var(--bright);font-weight:normal;text-align:right}
-
-
 #radio-preview img{display:block;width:100%;height:auto;max-width:100%;margin:12px 0;border:1px solid var(--line)}
+
+.solar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0}
+.solar-toolbar button:disabled{opacity:.5;cursor:wait}
+.solar-details{max-width:650px;margin:14px 0}
+.solar-details>div{display:flex;justify-content:space-between;gap:15px;padding:7px 0;border-bottom:1px solid var(--line)}
+.solar-details span{color:var(--dim)}
+.solar-details b{color:var(--bright);font-weight:normal;text-align:right}
+.solar-image{display:block;width:100%;max-width:650px;height:auto;margin:12px 0;border:1px solid var(--line)}
+.solar-reading{margin:12px 0;line-height:1.9}
+.solar-reading-main{color:var(--bright);font-size:28px;letter-spacing:2px}
+#goes-chart{width:100%;max-width:900px;height:auto;margin:12px 0;border:1px solid var(--line)}
+.solar-channel-label{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--dim)}
+#solar-radio-select{width:100%;max-width:540px}
+
+@media(max-width:500px){
+ .solar-details>div{font-size:11px}
+ .solar-reading-main{font-size:24px}
+}
+
+
+
+/* mobile*/
+
+html,body{width:100%; max-width:100%; margin:0; overflow-x:hidden;}
+body{display:flex; justify-content:center;padding:12px;}
+.computer{width:100%; max-width:1150px; min-width:0;margin:0 auto;}
+.monitor,.screen,#page{width:100%; min-width:0;}
+.screen{overflow:hidden;}
+#page img,
+#page canvas,
+#page svg{display:block; max-width:100%; height:auto;}
+#page select{max-width:100%;}
+.solar-image{width:100%; max-width:100%;height:auto; object-fit:contain;}
+.solar-details>div{flex-wrap:wrap; overflow-wrap:anywhere;}
+@media(max-width:800px)
+{
+  body{display:block;padding:0;}
+  .computer{width:100%; max-width:none; min-height:100vh; padding:7px;border:0;border-radius:0;}
+  .monitor{padding:4px; border-radius:7px;}
+
+  .screen{padding:12px 9px; border-width:4px; border-radius:8px;}
+  h1{font-size:clamp(21px,6vw,34px); letter-spacing:1px;}
+  nav{gap:7px 12px;}
+
+  nav a{font-size:10px;
+  #page{padding:12px 0;}
+  .solar-toolbar{align-items:flex-start;}
+  #goes-chart{width:100%;height:auto;}
+  .solar-reading-main{font-size:23px;}}
+}
+
+
+/* spectrums being a pain in the ass */
+
+#solar-radio-preview{display:block; width:100%; max-width:100%;min-width:0;overflow:hidden;}
+#solar-radio-preview img,
+#solar-radio-image,
+.solar-image{display:block; width:100% !important; max-width:100% !important; min-width:0; height:auto !important; object-fit:contain; box-sizing:border-box; margin:12px 0;}
+#page{min-width:0; max-width:100%; overflow-wrap:anywhere;}
+#page canvas{width:100% !important; max-width:100% !important; height:auto !important;}
+#page *{min-width:0;}
+@media(max-width:800px){
+  .computer,.monitor,.screen{width:100%; max-width:100%;min-width:0;}
+
+  .screen{padding:10px 7px;}
+}
