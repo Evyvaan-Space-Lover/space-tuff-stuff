@@ -24,15 +24,13 @@ function route() {
       <p><a href="#solar">[ SOLAR RADIO OBSERVATORY ]</a></p>
       <p class="dim">other instruments under development</p>`;
   } else if (modules[name]) {
-    
     modules[name](page);
   } else {
     page.innerHTML = `<p>instrument not found</p>`;
   }
 
   if (status) status.textContent = name.toUpperCase();
-  document.querySelector("#connection").textContent = name.toUpperCase();
-}
+  document.querySelector("#connection").textContent = name.toUpperCase();}
 
 document.querySelector("#clock").textContent = new Date().toLocaleTimeString();
 

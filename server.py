@@ -18,8 +18,6 @@ app = FastAPI()
 # e-CALLISTO filenames include the complete suffix:
 # STATION_YYYYMMDD_HHMMSS_CODE.fit.gz
 # STATION_YYYYMMDD_HHMMSS_CODE.fit.gz.png
-
-
 CALLISTO_FILE_RE = re.compile(
     r"(?P<station>[^/\\\s\"'<>?]+?)_"
     r"(?P<date>\d{8})_"
@@ -31,7 +29,8 @@ CALLISTO_FILE_RE = re.compile(
 CALLISTO_FILE_SCAN = re.compile(
     r"(?P<filename>[^/\\\s\"'<>?]+?_"
     r"\d{8}_\d{6}_\d{2}"
-    r"\.(?:fit(?:\.gz)?(?:\.png)?|png|jpe?g))", re.IGNORECASE)
+    r"\.(?:fit(?:\.gz)?(?:\.png)?|png|jpe?g))",
+    re.IGNORECASE)
 
 
 @app.get("/")
@@ -45,6 +44,8 @@ class CallistoHTMLParser(HTMLParser):
         self.links = []
         self.text = []
 
+
+  
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
 
@@ -60,7 +61,7 @@ class CallistoHTMLParser(HTMLParser):
 
 
 def callisto_filenames(value):
-    """Find complete CALLISTO filenames in a URL or a piece of page text."""
+  
     value = unquote(str(value))
     parsed = urlparse(value)
     candidates = []
@@ -74,6 +75,8 @@ def callisto_filenames(value):
             if item_path:
                 candidates.append(Path(item_path).name)
 
+
+  
     candidates.extend(match.group("filename")
         for match in CALLISTO_FILE_SCAN.finditer(value))
 
@@ -100,10 +103,16 @@ async def radio_observations(date: str):
     archive_url = ("https://soleil.i4ds.ch/solarradio/" f"callistoQuicklooks/?date={date}")
 
     try:
-        async with httpx.AsyncClient(timeout=40, follow_redirects=True, headers={"User-Agent": "SpaceTuffStuff/1.0"}) as client:
+        async with httpx.AsyncClient(
+            timeout=40,
+            follow_redirects=True,
+            headers={"User-Agent": "SpaceTuffStuff/1.0"}) as client:
+          
             response = await client.get(archive_url)
             response.raise_for_status()
 
+
+      
         page_url = str(response.url)
         parser = CallistoHTMLParser()
         parser.feed(response.text)
@@ -127,10 +136,12 @@ async def radio_observations(date: str):
         for filename in callisto_filenames(link):
             candidate_files.setdefault(filename, resolved_url)
 
+
   
     for text in parser.text:
         for filename in callisto_filenames(text):
             candidate_files.setdefault(filename, urljoin(page_url, filename))
+          
 
     observations = {}
     date_files = []
@@ -165,26 +176,25 @@ async def radio_observations(date: str):
             "time": time,
             "code": code,
             "quicklook_url": None,
-            "fits_url": None
-        })
+            "fits_url": None})
 
         if is_preview:
-            rank = {".fit.gz.png": 3, ".fit.png": 2,  ".png": 1, ".jpeg": 0, ".jpg": 0}.get(extension, 0)
+            rank = {
+                ".fit.gz.png": 3,
+                ".fit.png": 2,
+                ".png": 1,
+                ".jpeg": 0,
+                ".jpg": 0}.get(extension, 0)
 
-
-          
             if rank > preview_ranks.get(key, -1):
                 item["quicklook_url"] = file_url
                 preview_ranks[key] = rank
 
-
-
-      
         if is_fits:
             if not item["fits_url"] or extension == ".fit.gz":
                 item["fits_url"] = file_url
 
-    results = sorted(observations.values(), key=lambda item: (item["time"], item["station"]),reverse=True)
+    results = sorted(observations.values(), key=lambda item: (item["time"], item["station"]), reverse=True)
 
     for item in results:
         t = item["time"]
@@ -204,11 +214,11 @@ async def radio_observations(date: str):
             "recognized_filenames": len(candidate_files),
             "files_for_requested_date": len(date_files),
             "sample_filenames": list(candidate_files.keys())[:8]
-        }
-    }
+        }}
 
 
 star_cache = None
+
 
 BODIES = [
     ("Sun", 10),
@@ -219,10 +229,9 @@ BODIES = [
     ("Jupiter", 599),
     ("Saturn", 699),
     ("Uranus", 799),
-    ("Neptune", 899)
-]
+    ("Neptune", 899)]
 
-#exoplanet database
+
 @app.get("/api/exoplanets")
 async def exoplanets():
     query = """
@@ -247,8 +256,7 @@ async def exoplanets():
         return {
             "source": "NASA Exoplanet Archive",
             "count": len(data),
-            "planets": data
-        }
+            "planets": data}
 
     except (httpx.HTTPError, ValueError) as error:
         raise HTTPException(502, detail=f"Exoplanet Archive: {error}")
@@ -291,10 +299,10 @@ def parse_hipparcos_tsv(content):
 
         row = dict(zip(header, [v.strip() for v in values]))
 
-        hip, ra, dec, mag = (
-            number(row.get(k, ""))
-            for k in ("HIP", "RAICRS", "DEICRS", "Vmag")
-        )
+        hip, ra, dec, mag = (number(row.get(k, ""))
+            for k in ("HIP", "RAICRS", "DEICRS", "Vmag"))
+
+      
 
         if None in (hip, ra, dec, mag):
             continue
@@ -306,9 +314,10 @@ def parse_hipparcos_tsv(content):
             "magnitude": mag,
             "pmra": number(row.get("pmRA", "")) or 0,
             "pmdec": number(row.get("pmDE", "")) or 0,
-            "parallax": number(row.get("Plx", ""))
-        })
+            "parallax": number(row.get("Plx", ""))})
 
+
+  
     if not data:
         raise ValueError("Header found, but no usable star rows")
 
@@ -327,18 +336,14 @@ async def stars():
         "-out": "HIP,RAICRS,DEICRS,Vmag,pmRA,pmDE,Plx",
         "-out.max": "20000",
         "-out.meta": "hu",
-        "Vmag": "<6.5"
-    }
+        "Vmag": "<6.5"}
 
     errors = []
 
     async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
         for host in ("vizier.cfa.harvard.edu", "vizier.idia.ac.za"):
             try:
-                response = await client.get(
-                    f"https://{host}/viz-bin/asu-tsv",
-                    params=params
-                )
+                response = await client.get(f"https://{host}/viz-bin/asu-tsv", params=params)
                 response.raise_for_status()
                 data = parse_hipparcos_tsv(response.text)
                 break
@@ -347,18 +352,14 @@ async def stars():
                 errors.append(f"{host}: {error}")
 
         else:
-            raise HTTPException(
-                502,
-                detail="Hipparcos catalogue failed: " + " | ".join(errors)
-            )
+            raise HTTPException(502, detail="Hipparcos catalogue failed: " + " | ".join(errors))
 
     star_cache = {
         "source": "ESA Hipparcos Main Catalogue / CDS VizieR",
         "epoch": 1991.25,
         "count": len(data),
         "limit": 6.5,
-        "stars": data
-    }
+        "stars": data}
 
     return star_cache
 
@@ -373,11 +374,7 @@ def js():
     return FileResponse(ROOT / "app.js")
 
 
-app.mount(
-    "/instruments",
-    StaticFiles(directory=ROOT / "instruments"),
-    name="instruments"
-)
+app.mount("/instruments", StaticFiles(directory=ROOT / "instruments"),name="instruments")
 
 
 async def get_position(client, name, ident, lat, lon, moment):
@@ -397,15 +394,12 @@ async def get_position(client, name, ident, lat, lon, moment):
         "CSV_FORMAT": "'YES'",
         "ANG_FORMAT": "'DEG'",
         "RANGE_UNITS": "'AU'",
-        "APPARENT": "'AIRLESS'"
-    }
+        "APPARENT": "'AIRLESS'"}
+  
 
     for attempt in range(3):
         try:
-            response = await client.get(
-                "https://ssd.jpl.nasa.gov/api/horizons.api",
-                params=params
-            )
+            response = await client.get("https://ssd.jpl.nasa.gov/api/horizons.api", params=params)
 
             if response.status_code >= 500 and attempt < 2:
                 await asyncio.sleep(1.5 * (attempt + 1))
@@ -448,8 +442,7 @@ async def get_position(client, name, ident, lat, lon, moment):
         "range_rate": number(row[11]),
         "sky_motion": number(row[12]),
         "motion_angle": number(row[13]),
-        "relative_velocity_angle": number(row[14])
-    }
+        "relative_velocity_angle": number(row[14])}
 
 
 @app.get("/api/sky")
@@ -475,24 +468,16 @@ async def sky(lat: float, lon: float, time: str):
             async with semaphore:
                 return await get_position(client, name, ident, lat, lon, moment)
 
-        results = await asyncio.gather(
-            *(fetch(name, ident) for name, ident in BODIES),
-            return_exceptions=True
-        )
+        results = await asyncio.gather(*(fetch(name, ident) for name, ident in BODIES), return_exceptions=True)
 
     objects = [r for r in results if isinstance(r, dict)]
 
-    failed = {
-        BODIES[i][0]: str(r)
+    failed = {BODIES[i][0]: str(r)
         for i, r in enumerate(results)
-        if isinstance(r, Exception)
-    }
+        if isinstance(r, Exception)}
 
     if not objects:
-        raise HTTPException(
-            502,
-            detail={"message": "No usable JPL positions", "errors": failed}
-        )
+        raise HTTPException(502, detail={"message": "No usable JPL positions", "errors": failed})
 
     return {
         "source": "NASA/JPL Horizons",
@@ -505,5 +490,4 @@ async def sky(lat: float, lon: float, time: str):
             "sky_motion": "arcseconds/minute"
         },
         "objects": objects,
-        "failed": failed
-    }
+        "failed": failed}
