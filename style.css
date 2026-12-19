@@ -136,46 +136,138 @@ th{color:var(--bright)}
 
 /* mobile*/
 
-html,body{width:100%; max-width:100%; margin:0; overflow-x:hidden;}
-body{display:flex; justify-content:center;padding:12px;}
-.computer{width:100%; max-width:1150px; min-width:0;margin:0 auto;}
-.monitor,.screen,#page{width:100%; min-width:0;}
-.screen{overflow:hidden;}
+
+html,body{
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  margin:0;
+  overflow-x:hidden;
+}
+
+body{
+  display:block;
+  padding:0;
+}
+
+.computer{
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  margin:0;
+  padding:7px;
+  border-radius:0;
+}
+
+.monitor{
+  width:100%;
+  min-width:0;
+  padding:4px;
+}
+
+.screen{
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  padding:12px 9px;
+  border-width:4px;
+  border-radius:8px;
+  overflow:hidden;
+}
+
+#page{
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  overflow:hidden;
+}
+
 #page img,
-#page canvas,
-#page svg{display:block; max-width:100%; height:auto;}
-#page select{max-width:100%;}
-.solar-image{width:100%; max-width:100%;height:auto; object-fit:contain;}
-.solar-details>div{flex-wrap:wrap; overflow-wrap:anywhere;}
-@media(max-width:800px)
-{
-  body{display:block;padding:0;}
-  .computer{width:100%; max-width:none; min-height:100vh; padding:7px;border:0;border-radius:0;}
-  .monitor{padding:4px; border-radius:7px;}
-
-  .screen{padding:12px 9px; border-width:4px; border-radius:8px;}
-  h1{font-size:clamp(21px,6vw,34px); letter-spacing:1px;}
-  nav{gap:7px 12px;}
-
-  nav a{font-size:10px;
-  #page{padding:12px 0;}
-  .solar-toolbar{align-items:flex-start;}
-  #goes-chart{width:100%;height:auto;}
-  .solar-reading-main{font-size:23px;}}
+#page canvas{
+  display:block;
+  max-width:100%;
+  height:auto;
+  box-sizing:border-box;
 }
 
+#solar-radio-preview{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow:hidden;
+}
 
-/* spectrums being a pain in the ass */
-
-#solar-radio-preview{display:block; width:100%; max-width:100%;min-width:0;overflow:hidden;}
 #solar-radio-preview img,
-#solar-radio-image,
-.solar-image{display:block; width:100% !important; max-width:100% !important; min-width:0; height:auto !important; object-fit:contain; box-sizing:border-box; margin:12px 0;}
-#page{min-width:0; max-width:100%; overflow-wrap:anywhere;}
-#page canvas{width:100% !important; max-width:100% !important; height:auto !important;}
-#page *{min-width:0;}
-@media(max-width:800px){
-  .computer,.monitor,.screen{width:100%; max-width:100%;min-width:0;}
-
-  .screen{padding:10px 7px;}
+#solar-radio-image{
+  display:block;
+  width:100%;
+  max-width:100%;
+  height:auto;
+  max-height:320px;
+  object-fit:contain;
+  object-position:left center;
+  margin:12px 0;
 }
+
+#solar-sdo-image{
+  display:block;
+  width:100%;
+  max-width:100%;
+  height:auto;
+  max-height:420px;
+  object-fit:contain;
+}
+
+#goes-chart{
+  display:block;
+  width:100%;
+  max-width:100%;
+  height:auto;
+}
+
+.solar-details>div{
+  flex-wrap:wrap;
+  overflow-wrap:anywhere;
+}
+
+@media(min-width:801px){
+  body{
+    display:grid;
+    place-items:center;
+    padding:22px;
+  }
+
+  .computer{
+    width:min(1150px,100%);
+    border-radius:14px;
+  }
+}
+
+@media(max-width:800px){
+  .computer{
+    min-height:100vh;
+  }
+
+  .screen{
+    min-height:calc(100vh - 100px);
+  }
+
+  h1{
+    font-size:clamp(21px,6vw,34px);
+    letter-spacing:1px;
+  }
+
+  nav{
+    gap:7px 12px;
+  }
+
+  nav a{
+    font-size:10px;
+  }
+
+  .solar-reading-main{
+    font-size:23px;
+  }
+}
+
