@@ -1,6 +1,6 @@
 import {getExoplanets,getStars,getConstellations,groupSystems} from "./catalogue.js";
-import {getExoplanets,getStars,getConstellations,groupSystems} from "./catalogue.js";
 import {drawStarChart,drawSystem} from "./renderer.js";
+import {propagate} from "../sky/coordinates.js";
 
 export function mountNavigator(page){
   page.innerHTML=`
@@ -37,21 +37,25 @@ export function mountNavigator(page){
   const systemStatus=$("nav-status"),systemCanvas=$("nav-map");
   const planetDetails=$("nav-details");
 
-  let stars=[],constellations=[],systems=[],currentPlanets=[];
+  let stars=[],chartStars=[],constellations=[],systems=[],currentPlanets=[];
   let selectedHip=null,selectedConstellation="";
 
   const esc=value=>String(value??"N/A").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 
-  const fmt=(value,digits=3)=>
-    {
+  const fmt=(value,digits=3)=>{
     if(value===null||value===undefined||value==="")return "N/A";
     const n=Number(value);
     return Number.isFinite(n)?n.toLocaleString(undefined,{maximumFractionDigits:digits}):"N/A";
   };
 
-  const row=(name,value)=>`<div><span>${esc(name)}</span><b>${esc(value)}</b></div>`;
+  function updateChartPositions(){
+    const date=new Date();
+    chartStars=stars.map(star=>({...star, catalogueRA:star.ra, catalogueDec:star.dec, ...propagate(star,date)}));
+  }
 
-  function redrawStars(){drawStarChart(starCanvas,stars,constellations,selectedConstellation,selectedHip,inspectStar);}
+  function redrawStars(){drawStarChart(starCanvas,chartStars,constellations,selectedConstellation,selectedHip,inspectStar);}
+
+  const row=(name,value)=>`<div><span>${esc(name)}</span><b>${esc(value)}</b></div>`;
 
   function inspectStar(star)
   {
@@ -63,21 +67,24 @@ export function mountNavigator(page){
     starDetails.innerHTML=`
       <p class="section-title">HIP ${esc(star.hip)}</p>
       ${row("Catalogue","ESA Hipparcos Main Catalogue")}
-      ${row("RA",`${fmt(star.ra,6)}° (catalogue epoch J1991.25)`)}
-      ${row("Dec",`${fmt(star.dec,6)}° (catalogue epoch J1991.25)`)}
+      ${row("RA",`${fmt(star.ra,6)}° (propagated mean coordinates)`)}
+      ${row("Dec",`${fmt(star.dec,6)}° (propagated mean coordinates)`)}
+      ${row("Catalogue RA",`${fmt(star.catalogueRA,6)}°`)}
+      ${row("Catalogue Dec",`${fmt(star.catalogueDec,6)}°`)}
+      ${row("Catalogue epoch","J1991.25")}
       ${row("Visual magnitude",fmt(star.magnitude,2))}
       ${row("Parallax",parallax>0?`${fmt(parallax,3)} mas`:"Unavailable")}
       ${row("Inverse-parallax distance",distance?`${fmt(distance,2)} pc (1/π)`:"Unavailable")}
       ${row("Proper motion RA*",`${fmt(star.pmra,2)} mas/yr`)}
       ${row("Proper motion Dec",`${fmt(star.pmdec,2)} mas/yr`)}
-      ${row("Propagation", "Linear angular motion; radial velocity not applied")}`;
+      ${row("Propagation","Linear angular motion; radial velocity not applied")}`;
     redrawStars();
   }
 
   function findStar()
   {
     const hip=Number(starSearch.value);
-    const star=stars.find(item=>Number(item.hip)===hip);
+    const star=chartStars.find(item=>Number(item.hip)===hip);
     if(!Number.isInteger(hip)||!star){
       starStatus.textContent=`HIP ${starSearch.value||"?"} not found in loaded catalogue.`;
       return;
@@ -149,6 +156,7 @@ export function mountNavigator(page){
     if(sr.status==="fulfilled")
     {
       stars=sr.value.stars;
+      updateChartPositions();
       messages.push(`${stars.length.toLocaleString()} HIP stars loaded`);
     } else messages.push(`HIP error: ${sr.reason.message}`);
 

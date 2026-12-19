@@ -72,8 +72,7 @@ export function drawStarChart(canvas, stars, constellations, selectedConstellati
       ctx.beginPath();
       ctx.moveTo(dx<0?0:w,y);
       ctx.lineTo(b.x,b.y);
-      ctx.stroke();
-    };
+      ctx.stroke();};
 
     for(const line of constellation.lines)
     {
@@ -88,8 +87,7 @@ export function drawStarChart(canvas, stars, constellations, selectedConstellati
     ctx.globalAlpha=1;
     ctx.fillStyle="#d7ffdc";
     ctx.font="12px Courier New";
-    ctx.fillText(`pattern: ${constellation.name.toUpperCase()}`,12,h-25);
-  }
+    ctx.fillText(`pattern: ${constellation.name.toUpperCase()}`,12,h-25);}
 
   const ordered=[...hits].sort((a,b)=>Number(b.star.magnitude)-Number(a.star.magnitude));
 
@@ -122,7 +120,7 @@ export function drawStarChart(canvas, stars, constellations, selectedConstellati
 
   ctx.fillStyle="#83b58b";
   ctx.font="10px Courier New";
-  ctx.fillText("HIPPARCOS // equatorial // J1991.25 // RA increases left",10,h-8);
+  ctx.fillText("HIPPARCOS // propagated mean equatorial // RA increases left",10,h-8);
 
   canvas.onclick=event=>{const rect=canvas.getBoundingClientRect();const x=event.clientX-rect.left,y=event.clientY-rect.top;
     let closest=null,distance=12;
@@ -152,11 +150,18 @@ export function drawSystem(canvas,planets,onSelect=()=>{}){
   ctx.fillRect(0,0,w,h);
 
   const usable=(planets||[]).filter(p=>{
-    const a=Number(p.pl_orbsmax),e=Number(p.pl_orbeccen);
+    const a=Number(p.pl_orbsmax);
+    const rawE=p.pl_orbeccen;
+    const e=Number(rawE);
     const method=String(p.discoverymethod||"").toLowerCase();
-    return Number.isFinite(a)&&a>0&&Number.isFinite(e)&&e>=0&&e<1
-      && !method.includes("microlensing")
-      && !method.includes("direct imaging");});
+
+    return p.pl_orbsmax!=null&&p.pl_orbsmax!==""
+      &&rawE!=null&&rawE!==""
+      &&Number.isFinite(a)&&a>0
+      &&Number.isFinite(e)&&e>=0&&e<1
+      &&!method.includes("microlensing")
+      &&!method.includes("direct imaging");
+  });
 
   ctx.strokeStyle="#355b3d";
   ctx.lineWidth=1;
@@ -168,11 +173,11 @@ export function drawSystem(canvas,planets,onSelect=()=>{}){
     const omega=Number(p.pl_orblper);
     const angle=Number.isFinite(omega)?omega*Math.PI/180:0;
 
-    // Logarithmically compressed display rad
+    // Logarithmically compressed display radius.
     const radius=Math.max(22,Math.min(maxR,30+(Math.log10(a)+2)*38));
     const minor=radius*Math.sqrt(1-e*e);
 
-    // The star is the focus
+    // The star is the focus.
     const ox=cx-radius*e*Math.cos(angle);
     const oy=cy+radius*e*Math.sin(angle);
 
@@ -201,10 +206,7 @@ export function drawSystem(canvas,planets,onSelect=()=>{}){
   ctx.fillText(`${tracks.length} valid orbit tracks`,8,16);
 
   const omitted=(planets||[]).length-tracks.length;
-  if(omitted>0){
-    ctx.fillText(`${omitted} not plotted: stoopid data`,8,31);
-  }
-
+  if(omitted>0){ctx.fillText(`${omitted} not plotted: missing or unsuitable orbital data`,8,31);}
 
   canvas.onclick=event=>{
     const rect=canvas.getBoundingClientRect();
