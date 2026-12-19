@@ -235,8 +235,7 @@ async def radio_observations(date: str):
 
 
 
-
-def goes_flare_class(flux):
+def goes_flux_level(flux):
     if flux >= 1e-4:
         return f"X{flux / 1e-4:.1f}"
     if flux >= 1e-5:
@@ -393,7 +392,7 @@ async def fetch_goes_xray(client):
                 "source": "NOAA GOES XRS",
                 "feed": satellite_feed,
                 "data_url": url,
-                "latest_long": {**latest, "flare_class": goes_flare_class(latest["flux"])},
+                "latest_long": {**latest, "flux_level": goes_flux_level(latest["flux"])},
                 "latest_short": (bands["short"][-1] if bands["short"] else None),
                 "long_samples": bands["long"][-360:],
                 "short_samples": bands["short"][-360:]}
@@ -471,20 +470,22 @@ BODIES = [
     ("Neptune", 899)]
 
 
+
 @app.get("/api/exoplanets")
 async def exoplanets():
     query = """
-    select top 5000
+    select
     pl_name,hostname,pl_orbper,pl_orbsmax,pl_orbeccen,
-    pl_bmasse,pl_rade,pl_eqt,sy_dist,st_mass,st_rad,
-    st_teff,sy_snum,sy_pnum,disc_year,discoverymethod
+    pl_bmasse,pl_bmassprov,pl_rade,pl_eqt,pl_orbincl,
+    pl_orblper,sy_dist,st_mass,st_rad,st_teff,
+    sy_snum,sy_pnum,disc_year,discoverymethod
     from pscomppars
     where pl_name is not null
     order by hostname,pl_name
     """
 
     try:
-        async with httpx.AsyncClient(timeout=60) as client:
+        async with httpx.AsyncClient(timeout=90) as client:
             response = await client.get("https://exoplanetarchive.ipac.caltech.edu/TAP/sync", params={"query": query, "format": "json"})
             response.raise_for_status()
             data = response.json()
@@ -493,7 +494,7 @@ async def exoplanets():
             raise ValueError("Unexpected archive response")
 
         return {
-            "source": "NASA Exoplanet Archive",
+            "source": "NASA Exoplanet Archive / PSCompPars",
             "count": len(data),
             "planets": data}
 

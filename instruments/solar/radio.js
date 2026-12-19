@@ -233,7 +233,7 @@ export function mountRadio(page) {
     const latest = goes.latest_long;
 
     $("goes-current").innerHTML = `
-      <div class="solar-reading-main">${esc(latest.flare_class)}</div>
+      <div class="solar-reading-main">${esc(latest.flux_level)}</div>
       <div>${Number(latest.flux).toExponential(3)} W m⁻²</div>
       <div class="dim">1–8 Å flux // satellite ${esc(latest.satellite)}</div>
       <div class="dim">${esc(utc(latest.time))} // ${esc(age(latest.time))}</div>`;
