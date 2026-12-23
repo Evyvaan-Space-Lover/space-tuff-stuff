@@ -360,3 +360,44 @@ body{
     border-radius:14px !important;
   }
 }
+
+
+.screen {
+  filter: url(#crt-barrel);
+  transform: translateZ(0);
+  overflow: hidden;
+}
+
+
+
+.screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse at center,
+      transparent 32%,
+      #0002 68%,
+      #000b 100%
+    ),
+    linear-gradient(
+      115deg,
+      #d4ffdc0b,
+      transparent 25%,
+      transparent 75%,
+      #d4ffdc08
+    );
+}
+
+
+.monitor {
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.screen {
+  border-radius: 20px / 14px;
+}
