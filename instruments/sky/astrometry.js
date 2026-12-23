@@ -3,8 +3,6 @@ const deg=180/Math.PI;
 const masToRad=rad/3600000;
 const wrap=a=>((a%360)+360)%360;
 
-
-
 function year(date)
 {
   const y=date.getUTCFullYear();
@@ -45,10 +43,15 @@ function precess(vector,date)
   return m.map(row=>row.reduce((sum,v,i)=>sum+v*vector[i],0));
 }
 
-export function propagateFromEpoch(star,date){
-  const ra=Number(star.ra)*rad,dec=Number(star.dec)*rad;
+export function propagateFromEpoch(star,date)
+{
+  const ra=Number(star.ra)*rad;
+  const dec=Number(star.dec)*rad;
   const epoch=Number(star.ref_epoch);
-  const elapsed=year(date)-(Number.isFinite(epoch)?epoch:2017.5);
+
+  if(!Number.isFinite(epoch)) return {ra:star.ra,dec:star.dec};
+
+  const elapsed=year(date)-epoch;
   const pmra=Number(star.pmra)||0;
   const pmdec=Number(star.pmdec)||0;
 
@@ -60,5 +63,8 @@ export function propagateFromEpoch(star,date){
   const norm=Math.hypot(...moved);
   const mean=precess(moved.map(v=>v/norm),date);
 
-  return {ra:wrap(Math.atan2(mean[1],mean[0])*deg), dec:Math.asin(Math.max(-1,Math.min(1,mean[2])))*deg
-  };}
+  return {
+    ra:wrap(Math.atan2(mean[1],mean[0])*deg),
+    dec:Math.asin(Math.max(-1,Math.min(1,mean[2])))*deg
+  };
+}
