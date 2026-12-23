@@ -98,7 +98,6 @@ A little signal-analysis workspace.
 - Spectral inspection.
 
 ---
-
 ## meth (mathematics)
 
 A lot of the project is based on classical mechanics, orbital mechanics, coordinate transformations and signal processing.
@@ -109,36 +108,36 @@ Here are some of the main relationships used throughout it.
 
 The two-body orbital model starts with Newton's law of gravitation:
 
-[
+$$
 F=\frac{GMm}{r^2}
-]
+$$
 
 For an orbit around a central body, the standard gravitational parameter is:
 
-[
+$$
 \mu=GM
-]
+$$
 
 The vis-viva equation relates orbital speed to the current distance and semi-major axis:
 
-[
+$$
 v=\sqrt{\mu\left(\frac{2}{r}-\frac{1}{a}\right)}
-]
+$$
 
 where:
 
-- (v) is orbital speed.
-- (r) is distance from the central body.
-- (a) is semi-major axis.
-- (\mu) is the gravitational parameter.
+- $v$ is orbital speed.
+- $r$ is distance from the central body.
+- $a$ is semi-major axis.
+- $\mu$ is the gravitational parameter.
 
 ### Orbital period
 
 For an elliptical orbit:
 
-[
+$$
 T=2\pi\sqrt{\frac{a^3}{\mu}}
-]
+$$
 
 This is Kepler's third law in its Newtonian form.
 
@@ -146,52 +145,51 @@ This is Kepler's third law in its Newtonian form.
 
 For two circular, coplanar orbits, the transfer orbit has a semi-major axis:
 
-[
+$$
 a_t=\frac{r_1+r_2}{2}
-]
+$$
 
 The transfer time is half its orbital period:
 
-[
+$$
 t_t=\pi\sqrt{\frac{a_t^3}{\mu}}
-]
+$$
 
 The ideal transfer assumes impulsive burns and ignores perturbations and other mission constraints.
 
-### Earth's J₂ perturbation
+### Earth's $J_2$ perturbation
 
-Earth's non-spherical gravitational field can be approximated using the second zonal harmonic coefficient (J_2).
+Earth's non-spherical gravitational field can be approximated using the second zonal harmonic coefficient $J_2$.
 
 One commonly used form of the gravitational potential is:
 
-[
+$$
 U=\frac{\mu}{r}
 \left[
 1-J_2\left(\frac{R_E}{r}\right)^2
 P_2(\sin\phi)
 \right]
-]
+$$
 
 where:
 
-[
+$$
 P_2(x)=\frac{1}{2}(3x^2-1)
-]
+$$
 
-Here (R_E) is Earth's reference radius and (\phi) is geocentric latitude.
+Here $R_E$ is Earth's reference radius and $\phi$ is geocentric latitude.
 
 ### Signal processing
 
 The SETI Signal Laboratory uses the Fast Fourier Transform to inspect frequency components in sampled signals.
 
-For a discrete signal (x[n]), the discrete Fourier transform is:
+For a discrete signal $x[n]$, the discrete Fourier transform is:
 
-[
+$$
 X[k]=\sum_{n=0}^{N-1}x[n]e^{-i2\pi kn/N}
-]
+$$
 
 The FFT is an efficient algorithm for calculating this transform.
-
 
 ---
 
