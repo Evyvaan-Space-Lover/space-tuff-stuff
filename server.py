@@ -17,6 +17,9 @@ ROOT = Path(__file__).parent
 app = FastAPI()
 
 
+from gaia_api import router as gaia_router
+app.include_router(gaia_router)
+
 
 CALLISTO_FILE_RE = re.compile(
     r"(?P<station>[^/\\\s\"'<>?]+?)_"

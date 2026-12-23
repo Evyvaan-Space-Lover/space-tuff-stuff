@@ -120,7 +120,7 @@ export function drawStarChart(canvas, stars, constellations, selectedConstellati
 
   ctx.fillStyle="#83b58b";
   ctx.font="10px Courier New";
-  ctx.fillText("HIPPARCOS // propagated mean equatorial // RA increases left",10,h-8);
+  ctx.fillText("HIPPARCOS // equatorial // J1991.25 // RA increases left",10,h-8);
 
   canvas.onclick=event=>{const rect=canvas.getBoundingClientRect();const x=event.clientX-rect.left,y=event.clientY-rect.top;
     let closest=null,distance=12;
@@ -206,7 +206,7 @@ export function drawSystem(canvas,planets,onSelect=()=>{}){
   ctx.fillText(`${tracks.length} valid orbit tracks`,8,16);
 
   const omitted=(planets||[]).length-tracks.length;
-  if(omitted>0){ctx.fillText(`${omitted} not plotted: missing or unsuitable orbital data`,8,31);}
+  if(omitted>0){ctx.fillText(`${omitted} not plotted: stoopid data`,8,31);}
 
   canvas.onclick=event=>{
     const rect=canvas.getBoundingClientRect();
