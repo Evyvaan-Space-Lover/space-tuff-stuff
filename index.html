@@ -23,8 +23,6 @@
         <a href="#navigator">[ NAVIGATOR ]</a>
         <a href="#solar">[ SOLAR RADIO ]</a>
         <a href="#orbital">[ ORBITAL LAB ]</a>
-        <a href="#mission">[ MISSION CONTROL ]</a>
-        <a href="#seti">[ SETI LAB ]</a>
         <a href="#gaia">[ GAIA CARTOGRAPHY ]</a>
         <a href="#planner">[ OBSERVING PLANNER ]</a>
         <a href="#mission">[ MISSION ENGINEERING ]</a>
@@ -41,8 +39,8 @@
 </div>
 <svg width="0" height="0" style="position:absolute;pointer-events:none">
   <filter id="crt-barrel" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
-  <feImage id="crt-displacement" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none"/>
-  <feDisplacementMap in="SourceGraphic" in2="crt-displacement" scale="75" xChannelSelector="R" yChannelSelector="G"/>
+  <feImage id="crt-displacement" result="crt-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none"/>
+  <feDisplacementMap in="SourceGraphic" in2="crt-map" scale="75" xChannelSelector="R" yChannelSelector="G"/>
   </filter>
 </svg>
 <script>
