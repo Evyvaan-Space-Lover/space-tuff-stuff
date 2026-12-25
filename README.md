@@ -3,7 +3,7 @@
 An astronomy and space engineering research terminal.
 
 <p align="center">
-  <a href="https://space-tuff-stuff.onrender.com/"><strong><i>la website</i></strong></a>
+  <a href="https://space-tuff-stuff.vercel.app/"><strong><i>la website</i></strong></a>
 </p>
 Sooooooo, i like soace alright. i like learnin stuff about blah blah the normal autistic stuff. but, i COULD NEVER find a website that actually has some miscellaneous coop tools that might be useful for using my telscope or just learning.
 and hence, i MADE THE SITE HAHAHAHAHGA
@@ -249,11 +249,9 @@ The application needs an internet connection for its external data sources.
 
 ## Hosting
 
-The website is hosted on Render:
+The website is hosted on Vercelr:
 
-https://space-tuff-stuff.onrender.com/
-
-It uses Render's free web service tier, which means the server can spin down after inactivity. The first request after that can take a little while to load.
+https://space-tuff-stuff.vercel.app/
 
 ---
 
